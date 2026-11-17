@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 import '../utils/validators.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/auth_layout.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/password_field.dart';
 
@@ -41,7 +41,8 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       if (!mounted) return;
       // Remove o login da pilha: o botão "voltar" não volta para cá.
-      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (e, stack) {
@@ -54,74 +55,68 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const AppLogo(
-                        subtitle: 'Encontre lugares com atendimento\n'
-                            'acessível para pessoas surdas',
-                      ),
-                      const SizedBox(height: 32),
-                      Text('Entrar',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 16),
-                      if (_error != null) ...[
-                        ErrorBanner(_error!),
-                        const SizedBox(height: 16),
-                      ],
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        validator: Validators.email,
-                        decoration: const InputDecoration(
-                          labelText: 'E-mail',
-                          hintText: 'nome@exemplo.com',
-                          prefixIcon: Icon(Icons.email_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      PasswordField(
-                        controller: _passwordController,
-                        label: 'Senha',
-                        hint: 'Sua senha',
-                        validator: Validators.password,
-                        onSubmitted: (_) => _submit(),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _loading ? null : _submit,
-                        child: _loading
-                            ? const SizedBox.square(
-                                dimension: 22,
-                                child: CircularProgressIndicator(strokeWidth: 3))
-                            : const Text('Entrar'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: _loading
-                            ? null
-                            : () => Navigator.of(context)
-                                .pushReplacementNamed(AppRoutes.register),
-                        child: const Text('Ainda não tem conta? Criar conta'),
-                      ),
-                    ],
-                  ),
+    return AuthLayout(
+      title: 'Que bom te ver de novo',
+      subtitle: 'Entre para cadastrar e acompanhar locais acessíveis.',
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error != null) ...[
+                ErrorBanner(_error!),
+                const SizedBox(height: 16),
+              ],
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                validator: Validators.email,
+                decoration: const InputDecoration(
+                  labelText: 'E-mail',
+                  hintText: 'nome@exemplo.com',
+                  prefixIcon: Icon(Icons.alternate_email),
                 ),
               ),
-            ),
+              const SizedBox(height: 16),
+              PasswordField(
+                controller: _passwordController,
+                label: 'Senha',
+                hint: 'Sua senha',
+                validator: Validators.password,
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                child: _loading
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Entrar'),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('Ainda não tem conta?'),
+                  TextButton(
+                    onPressed: _loading
+                        ? null
+                        : () =>
+                              Navigator.of(context)
+                                  .pushReplacementNamed(AppRoutes.register),
+                    child: const Text('Criar conta'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

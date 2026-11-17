@@ -31,6 +31,16 @@ class Validators {
     return null;
   }
 
+  /// Site é opcional; se for preenchido, precisa parecer um endereço web.
+  static String? optionalWebsite(String? value) {
+    if (_isEmpty(value)) return null;
+    final site = value!.trim();
+    if (site.contains(' ') || !site.contains('.')) {
+      return 'Digite um site válido, como www.exemplo.com.br.';
+    }
+    return null;
+  }
+
   /// Campo obrigatório com tamanho mínimo.
   /// [field] vai no meio da frase: "Preencha [field]." (ex.: "o endereço").
   static String? minLength(String? value, int min, {required String field}) {

@@ -24,21 +24,21 @@ class AppUser {
 
   /// Converte o objeto em um Map para gravar no SQLite.
   Map<String, Object?> toMap() => {
-        'id': id,
-        'name': name,
-        'email': email,
-        'password_hash': passwordHash,
-        'salt': salt,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'email': email,
+    'password_hash': passwordHash,
+    'salt': salt,
+    'created_at': createdAt.toIso8601String(),
+  };
 
   /// Cria o objeto a partir de uma linha lida do SQLite.
   factory AppUser.fromMap(Map<String, Object?> map) => AppUser(
-        id: map['id'] as int?,
-        name: map['name'] as String,
-        email: map['email'] as String,
-        passwordHash: map['password_hash'] as String,
-        salt: map['salt'] as String,
-        createdAt: DateTime.parse(map['created_at'] as String),
-      );
+    id: map['id'] as int?,
+    name: map['name'] as String,
+    email: map['email'] as String,
+    passwordHash: map['password_hash'] as String,
+    salt: map['salt'] as String,
+    createdAt: DateTime.parse(map['created_at'] as String),
+  );
 }

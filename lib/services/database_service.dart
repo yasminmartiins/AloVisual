@@ -4,10 +4,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../data/real_places.dart';
 import '../models/accessibility_feature.dart';
 import '../models/app_user.dart';
 import '../models/place.dart';
-import '../models/place_category.dart';
+import '../models/place_stats.dart';
 
 /// Acesso à base de dados SQLite.
 ///
@@ -25,7 +26,7 @@ class DatabaseService {
 
   DatabaseService({String? path}) : _customPath = path;
 
-  static const _fileName = 'alo_visual.db';
+  static const _fileName = 'alovisual.db';
   static const _version = 1;
 
   final String? _customPath;
@@ -34,7 +35,8 @@ class DatabaseService {
   Future<Database> get database async => _db ??= await _open();
 
   Future<Database> _open() async {
-    final path = _customPath ??
+    final path =
+        _customPath ??
         (kIsWeb ? _fileName : p.join(await getDatabasesPath(), _fileName));
 
     return openDatabase(
@@ -44,7 +46,7 @@ class DatabaseService {
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await _createTables(db);
-        await _insertSampleData(db);
+        await _insertRealPlaces(db);
       },
       // Roda quando _version aumenta, em quem já tem o banco criado.
       // Exemplo, se a versão 2 acrescentar o telefone do local:
@@ -83,6 +85,8 @@ class DatabaseService {
         name             TEXT    NOT NULL,
         category         TEXT    NOT NULL,
         address          TEXT    NOT NULL,
+        city             TEXT    NOT NULL,
+        website          TEXT,
         has_libras       INTEGER NOT NULL DEFAULT 0,
         has_text_service INTEGER NOT NULL DEFAULT 0,
         has_visual_panel INTEGER NOT NULL DEFAULT 0,
@@ -95,10 +99,10 @@ class DatabaseService {
     await db.execute('CREATE INDEX idx_places_user ON places (user_id)');
   }
 
-  /// Alguns locais de exemplo, para a tela inicial não abrir vazia.
-  /// Pertencem a um usuário "Equipe AlôVisual" que não tem senha válida
-  /// (ninguém consegue entrar com ele), então ninguém pode editá-los.
-  Future<void> _insertSampleData(Database db) async {
+  /// Locais reais (lib/data/real_places.dart), para o app já abrir com
+  /// conteúdo. Pertencem ao usuário "Equipe AlôVisual", que não tem senha
+  /// válida (ninguém consegue entrar com ele), então ninguém pode editá-los.
+  Future<void> _insertRealPlaces(Database db) async {
     final now = DateTime.now();
     final teamId = await db.insert('users', {
       'name': 'Equipe AlôVisual',
@@ -108,52 +112,7 @@ class DatabaseService {
       'created_at': now.toIso8601String(),
     });
 
-    final samples = [
-      Place(
-        userId: teamId,
-        name: 'Hospital Municipal Central',
-        category: PlaceCategory.saude,
-        address: 'Av. Brasil, 1500 - Centro',
-        hasLibras: true,
-        hasTextService: true,
-        hasVisualPanel: true,
-        description: 'Para ser atendido nesta unidade, não é necessário '
-            'ligar; basta enviar uma mensagem no WhatsApp da recepção e '
-            'aguardar a chamada no painel.',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      Place(
-        userId: teamId,
-        name: 'Central de Atendimento ao Cidadão',
-        category: PlaceCategory.servicoPublico,
-        address: 'Rua XV de Novembro, 300 - Centro',
-        hasLibras: true,
-        hasTextService: false,
-        hasVisualPanel: true,
-        description: 'O intérprete de Libras atende de segunda a sexta, '
-            'das 8h às 14h. Retire a senha na entrada e acompanhe a '
-            'chamada no painel luminoso.',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      Place(
-        userId: teamId,
-        name: 'Agência Bancária Jardim',
-        category: PlaceCategory.banco,
-        address: 'Rua das Palmeiras, 45 - Jardim América',
-        hasLibras: false,
-        hasTextService: true,
-        hasVisualPanel: false,
-        description: 'Não é preciso falar com o atendente. Envie uma '
-            'mensagem de texto pelo aplicativo do banco e leve um '
-            'documento com foto.',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
-
-    for (final place in samples) {
+    for (final place in realPlaces(ownerId: teamId, date: now)) {
       await db.insert('places', place.toMap()..remove('id'));
     }
   }
@@ -182,8 +141,12 @@ class DatabaseService {
 
   Future<AppUser?> findUserById(int id) async {
     final db = await database;
-    final rows =
-        await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     return rows.isEmpty ? null : AppUser.fromMap(rows.first);
   }
 
@@ -200,10 +163,12 @@ class DatabaseService {
   /// READ: lista os locais, já com o nome de quem cadastrou.
   ///
   /// - [features]: só traz locais que tenham TODOS os recursos marcados.
+  /// - [city]: só traz locais dessa cidade.
   /// - [onlyUserId]: só traz os locais cadastrados por esse usuário.
-  /// - [search]: procura no nome e no endereço.
+  /// - [search]: procura no nome, no endereço e na cidade.
   Future<List<Place>> getPlaces({
     Set<AccessibilityFeature> features = const {},
+    String? city,
     int? onlyUserId,
     String search = '',
   }) async {
@@ -214,14 +179,18 @@ class DatabaseService {
     for (final feature in features) {
       where.add('p.${feature.column} = 1');
     }
+    if (city != null) {
+      where.add('p.city = ?');
+      args.add(city);
+    }
     if (onlyUserId != null) {
       where.add('p.user_id = ?');
       args.add(onlyUserId);
     }
     final term = search.trim();
     if (term.isNotEmpty) {
-      where.add('(p.name LIKE ? OR p.address LIKE ?)');
-      args.addAll(['%$term%', '%$term%']);
+      where.add('(p.name LIKE ? OR p.address LIKE ? OR p.city LIKE ?)');
+      args.addAll(['%$term%', '%$term%', '%$term%']);
     }
 
     final rows = await db.rawQuery('''
@@ -238,13 +207,47 @@ class DatabaseService {
   /// READ: busca um local pelo id (ou null se não existir mais).
   Future<Place?> getPlaceById(int id) async {
     final db = await database;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT p.*, u.name AS owner_name
       FROM places p
       JOIN users u ON u.id = p.user_id
       WHERE p.id = ?
-    ''', [id]);
+    ''',
+      [id],
+    );
     return rows.isEmpty ? null : Place.fromMap(rows.first);
+  }
+
+  /// Cidades que têm pelo menos um local, em ordem alfabética.
+  Future<List<String>> getCities() async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT DISTINCT city FROM places ORDER BY city COLLATE NOCASE',
+    );
+    return rows.map((r) => r['city'] as String).toList();
+  }
+
+  /// Totais para o painel da tela inicial (contados no próprio SQL).
+  Future<PlaceStats> getStats() async {
+    final db = await database;
+    final row = (await db.rawQuery('''
+      SELECT COUNT(*)                     AS total,
+             COUNT(DISTINCT city)         AS cities,
+             COALESCE(SUM(has_libras), 0)       AS libras,
+             COALESCE(SUM(has_text_service), 0) AS texto,
+             COALESCE(SUM(has_visual_panel), 0) AS painel
+      FROM places
+    ''')).first;
+    return PlaceStats(
+      total: row['total'] as int,
+      cities: row['cities'] as int,
+      byFeature: {
+        AccessibilityFeature.libras: row['libras'] as int,
+        AccessibilityFeature.texto: row['texto'] as int,
+        AccessibilityFeature.painel: row['painel'] as int,
+      },
+    );
   }
 
   /// UPDATE: atualiza o local. O `user_id` no WHERE garante que só o dono

@@ -32,7 +32,7 @@ class AuthService extends ChangeNotifier {
   static AuthService instance = AuthService();
 
   AuthService({DatabaseService? database})
-      : _database = database ?? DatabaseService.instance;
+    : _database = database ?? DatabaseService.instance;
 
   final DatabaseService _database;
 
@@ -89,7 +89,9 @@ class AuthService extends ChangeNotifier {
       if (e.isUniqueConstraintError()) {
         throw const AuthException('Este e-mail já está cadastrado.');
       }
-      throw const AuthException('Não foi possível criar a conta. Tente de novo.');
+      throw const AuthException(
+        'Não foi possível criar a conta. Tente de novo.',
+      );
     }
   }
 
@@ -100,7 +102,8 @@ class AuthService extends ChangeNotifier {
     required String password,
   }) async {
     final user = await _database.findUserByEmail(normalizeEmail(email));
-    if (user == null || hashPassword(password, user.salt) != user.passwordHash) {
+    if (user == null ||
+        hashPassword(password, user.salt) != user.passwordHash) {
       throw const AuthException('E-mail ou senha incorretos.');
     }
     await _startSession(user);

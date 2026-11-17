@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <g fill="none" stroke="#FFFFFF" stroke-width="2">
+    <circle cx="400" cy="0" r="80"/>
+    <circle cx="400" cy="0" r="140"/>
+    <circle cx="400" cy="0" r="200"/>
+    <circle cx="400" cy="0" r="260"/>
+    <circle cx="400" cy="0" r="320"/>
+    <circle cx="400" cy="0" r="380"/>
+  </g>
+</svg>

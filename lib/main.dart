@@ -35,8 +35,9 @@ class AloVisualApp extends StatelessWidget {
       initialRoute: '/',
       onGenerateRoute: AppRoutes.onGenerateRoute,
       // Abre só a tela inicial (sem empilhar "/" embaixo dela).
-      onGenerateInitialRoutes: (initialRoute) =>
-          [AppRoutes.onGenerateRoute(RouteSettings(name: initialRoute))],
+      onGenerateInitialRoutes: (initialRoute) => [
+        AppRoutes.onGenerateRoute(RouteSettings(name: initialRoute)),
+      ],
     );
   }
 }

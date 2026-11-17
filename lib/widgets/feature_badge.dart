@@ -2,46 +2,46 @@ import 'package:flutter/material.dart';
 
 import '../models/accessibility_feature.dart';
 
-/// Selo colorido de um recurso de acessibilidade, ex.: "🤟 Libras".
+/// Selo de um recurso de acessibilidade: ícone + nome, na cor do recurso.
 class FeatureBadge extends StatelessWidget {
-  const FeatureBadge(this.feature, {super.key, this.large = false});
+  const FeatureBadge(this.feature, {super.key, this.compact = false});
 
   final AccessibilityFeature feature;
 
-  /// Versão maior, usada na tela de detalhes, com o nome completo.
-  final bool large;
+  /// Versão só com o ícone (com dica ao passar o mouse).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: feature.label,
-      excludeSemantics: true,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-            horizontal: large ? 14 : 10, vertical: large ? 10 : 5),
-        decoration: BoxDecoration(
-          color: feature.color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: feature.color.withValues(alpha: 0.6)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(feature.emoji, style: TextStyle(fontSize: large ? 20 : 14)),
+    final badge = Container(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: feature.color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(feature.icon, size: 17, color: feature.color),
+          if (!compact) ...[
             const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                large ? feature.label : feature.shortLabel,
-                style: TextStyle(
-                  color: feature.color,
-                  fontWeight: FontWeight.w700,
-                  fontSize: large ? 15 : 13,
-                ),
+            Text(
+              feature.shortLabel,
+              style: TextStyle(
+                color: feature.color,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
               ),
             ),
           ],
-        ),
+        ],
       ),
+    );
+
+    return Semantics(
+      label: feature.label,
+      excludeSemantics: true,
+      child: compact ? Tooltip(message: feature.label, child: badge) : badge,
     );
   }
 }

@@ -13,18 +13,19 @@ import '../models/glosa_line.dart';
 ///    palavras viram sinônimos mais diretos ("necessário" → PRECISAR).
 /// 4. A ordem fica: LUGAR/CANAL → OBJETO → NÃO → AÇÃO, como na Libras,
 ///    em que o contexto vem antes e o verbo vai para o fim.
-/// 5. Cada trecho recebe um tema com ícone (💬 CHAMAR, 👀 ESPERAR, ...).
-///    Se o trecho tem negação ("não", "sem", "nunca"), o ícone vira ❌.
+/// 5. Cada trecho recebe um tema com ícone (CHAMAR, ESPERAR, LOCAL...).
+///    Se o trecho tem negação ("não", "sem", "nunca"), a linha é marcada
+///    como negada e aparece em vermelho na tela.
 ///
 /// Exemplo:
 ///   "Para ser atendido nesta unidade, não é necessário ligar; basta
 ///    enviar uma mensagem no WhatsApp da recepção e aguardar a chamada
 ///    no painel."
 /// vira:
-///   📍 LOCAL: UNIDADE ATENDIMENTO
-///   ❌ LIGAÇÃO: NÃO PRECISAR
-///   💬 CHAMAR: WHATSAPP RECEPÇÃO MENSAGEM ENVIAR
-///   👀 ESPERAR: PAINEL VISUAL OLHAR
+///   LOCAL:   UNIDADE ATENDIMENTO
+///   LIGAÇÃO: NÃO PRECISAR            (linha negada)
+///   CHAMAR:  WHATSAPP RECEPÇÃO MENSAGEM ENVIAR
+///   ESPERAR: PAINEL VISUAL OLHAR
 ///
 /// É uma aproximação didática, não uma tradução feita por intérprete.
 class GlosaService {
@@ -39,16 +40,19 @@ class GlosaService {
 
       // Dois trechos seguidos com o mesmo tema viram uma linha só.
       if (lines.isNotEmpty &&
-          lines.last.icon == line.icon &&
-          lines.last.label == line.label) {
+          lines.last.topic == line.topic &&
+          lines.last.negated == line.negated) {
         final previous = lines.removeLast();
-        lines.add(GlosaLine(
-          icon: line.icon,
-          label: line.label,
-          content: [previous.content, line.content]
-              .where((c) => c.isNotEmpty)
-              .join(' · '),
-        ));
+        lines.add(
+          GlosaLine(
+            topic: line.topic,
+            negated: line.negated,
+            content: [
+              previous.content,
+              line.content,
+            ].where((c) => c.isNotEmpty).join(' · '),
+          ),
+        );
       } else {
         lines.add(line);
       }
@@ -78,8 +82,10 @@ class GlosaService {
   static final _wordRegex = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
   static GlosaLine? _convertClause(String clause) {
-    final words =
-        _wordRegex.allMatches(clause).map((m) => m.group(0)!).toList();
+    final words = _wordRegex
+        .allMatches(clause)
+        .map((m) => m.group(0)!)
+        .toList();
 
     var negated = false;
     final normalizedWords = <String>[];
@@ -103,9 +109,11 @@ class GlosaService {
         _Kind.object => objects,
         _Kind.verb => verbs,
       };
-      final alreadyUsed = {...contexts, ...objects, ...verbs}
-          .expand((g) => g.split(' '))
-          .toSet();
+      final alreadyUsed = {
+        ...contexts,
+        ...objects,
+        ...verbs,
+      }.expand((g) => g.split(' ')).toSet();
       if (!entry.glosa.split(' ').every(alreadyUsed.contains)) {
         target.add(entry.glosa);
       }
@@ -128,8 +136,8 @@ class GlosaService {
     if (parts.isEmpty && topic == _defaultTopic) return null;
 
     return GlosaLine(
-      icon: negated ? '❌' : topic.icon,
-      label: topic.label,
+      topic: topic.topic,
+      negated: negated,
       content: parts.join(' '),
     );
   }
@@ -163,22 +171,113 @@ class GlosaService {
   // ---------------------------------------------------------------------
 
   static const _negations = {
-    'nao', 'nunca', 'sem', 'nenhum', 'nenhuma', 'jamais',
+    'nao',
+    'nunca',
+    'sem',
+    'nenhum',
+    'nenhuma',
+    'jamais',
   };
 
   /// Artigos, preposições, conectivos e palavras de ligação.
   static const _stopwords = {
-    'a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas',
-    'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas',
-    'num', 'numa', 'nesta', 'neste', 'nessa', 'nesse', 'nestas', 'nestes',
-    'para', 'pra', 'pro', 'por', 'pelo', 'pela', 'pelos', 'pelas',
-    'com', 'ao', 'aos', 'que', 'se', 'e', 'ou', 'ser', 'sao', 'esta',
-    'estao', 'estar', 'foi', 'sera', 'seja', 'basta', 'apenas', 'so',
-    'somente', 'tambem', 'ja', 'la', 'aqui', 'muito', 'muita', 'mais',
-    'bem', 'seu', 'sua', 'seus', 'suas', 'voce', 'voces', 'lhe', 'isso',
-    'isto', 'este', 'essa', 'esse', 'cada', 'onde', 'quando', 'como',
-    'caso', 'entao', 'sempre', 'mesmo', 'assim', 'porque', 'pois', 'logo',
-    'favor', 'qualquer', 'todo', 'toda', 'todos', 'todas', 'ate', 'apos',
+    'a',
+    'o',
+    'as',
+    'os',
+    'um',
+    'uma',
+    'uns',
+    'umas',
+    'de',
+    'do',
+    'da',
+    'dos',
+    'das',
+    'em',
+    'no',
+    'na',
+    'nos',
+    'nas',
+    'num',
+    'numa',
+    'nesta',
+    'neste',
+    'nessa',
+    'nesse',
+    'nestas',
+    'nestes',
+    'para',
+    'pra',
+    'pro',
+    'por',
+    'pelo',
+    'pela',
+    'pelos',
+    'pelas',
+    'com',
+    'ao',
+    'aos',
+    'que',
+    'se',
+    'e',
+    'ou',
+    'ser',
+    'sao',
+    'esta',
+    'estao',
+    'estar',
+    'foi',
+    'sera',
+    'seja',
+    'basta',
+    'apenas',
+    'so',
+    'somente',
+    'tambem',
+    'ja',
+    'la',
+    'aqui',
+    'muito',
+    'muita',
+    'mais',
+    'bem',
+    'ele',
+    'ela',
+    'eles',
+    'elas',
+    'seu',
+    'sua',
+    'seus',
+    'suas',
+    'voce',
+    'voces',
+    'lhe',
+    'isso',
+    'isto',
+    'este',
+    'essa',
+    'esse',
+    'cada',
+    'onde',
+    'quando',
+    'como',
+    'caso',
+    'entao',
+    'sempre',
+    'mesmo',
+    'assim',
+    'porque',
+    'pois',
+    'logo',
+    'favor',
+    'qualquer',
+    'todo',
+    'toda',
+    'todos',
+    'todas',
+    'ate',
+    'apos',
   };
 
   static const _lexicon = <String, _Entry>{
@@ -249,6 +348,8 @@ class GlosaService {
     'fale': _Entry('FALAR', _Kind.verb),
     'chamar': _Entry('CHAMAR', _Kind.verb),
     'chame': _Entry('CHAMAR', _Kind.verb),
+    'chama': _Entry('CHAMAR', _Kind.verb),
+    'chamam': _Entry('CHAMAR', _Kind.verb),
     'usar': _Entry('USAR', _Kind.verb),
     'use': _Entry('USAR', _Kind.verb),
     'utilize': _Entry('USAR', _Kind.verb),
@@ -274,6 +375,7 @@ class GlosaService {
 
     // Lugares e canais (contexto: vêm primeiro)
     'unidade': _Entry('UNIDADE', _Kind.context),
+    'posto': _Entry('POSTO', _Kind.context),
     'recepcao': _Entry('RECEPÇÃO', _Kind.context),
     'balcao': _Entry('BALCÃO', _Kind.context),
     'guiche': _Entry('GUICHÊ', _Kind.context),
@@ -316,44 +418,122 @@ class GlosaService {
   /// Temas, em ordem de prioridade: o primeiro que combinar com alguma
   /// palavra do trecho define o ícone e o rótulo da linha.
   static final _topics = <_Topic>[
-    _Topic('🤟', 'LIBRAS', {
-      'interprete', 'interpretes', 'libras', 'surdo', 'surda', 'surdos',
-      'surdas',
-    }, absorbs: {'LIBRAS'}),
-    _Topic('💬', 'CHAMAR', {
-      'whatsapp', 'zap', 'wpp', 'mensagem', 'mensagens', 'texto', 'sms',
-      'chat', 'mail', 'email',
-    }, absorbs: {'CHAMAR'}),
-    _Topic('📞', 'LIGAÇÃO', {
-      'ligar', 'ligue', 'liga', 'ligacao', 'ligacoes', 'telefone',
-      'telefonar', 'telefonema',
-    }, absorbs: {'LIGAR'}),
-    _Topic('👀', 'ESPERAR', {
-      'painel', 'senha', 'senhas', 'luminosa', 'luminoso', 'tela',
-      'monitor', 'chamada',
-    }, absorbs: {'ESPERAR', 'CHAMADA'}, extraVerb: 'OLHAR'),
-    _Topic('📅', 'AGENDAR', {
-      'agendar', 'agende', 'agendamento', 'marcar', 'marque', 'consulta',
-    }, absorbs: {'AGENDAR'}),
-    _Topic('🕐', 'HORÁRIO', {
-      'horario', 'horarios', 'hora', 'horas', 'manha', 'tarde', 'noite',
-      'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo',
-      'feriado', 'feriados',
+    _Topic(
+      GlosaTopic.libras,
+      {
+        'interprete',
+        'interpretes',
+        'libras',
+        'surdo',
+        'surda',
+        'surdos',
+        'surdas',
+      },
+      absorbs: {'LIBRAS'},
+    ),
+    _Topic(
+      GlosaTopic.chamar,
+      {
+        'whatsapp',
+        'zap',
+        'wpp',
+        'mensagem',
+        'mensagens',
+        'texto',
+        'sms',
+        'chat',
+        'mail',
+        'email',
+      },
+      absorbs: {'CHAMAR'},
+    ),
+    _Topic(
+      GlosaTopic.ligacao,
+      {
+        'ligar',
+        'ligue',
+        'liga',
+        'ligacao',
+        'ligacoes',
+        'telefone',
+        'telefonar',
+        'telefonema',
+      },
+      absorbs: {'LIGAR'},
+    ),
+    _Topic(
+      GlosaTopic.esperar,
+      {
+        'painel',
+        'senha',
+        'senhas',
+        'luminosa',
+        'luminoso',
+        'tela',
+        'monitor',
+        'chamada',
+      },
+      absorbs: {'ESPERAR', 'CHAMADA'},
+      extraVerb: 'OLHAR',
+    ),
+    _Topic(
+      GlosaTopic.agendar,
+      {'agendar', 'agende', 'agendamento', 'marcar', 'marque', 'consulta'},
+      absorbs: {'AGENDAR'},
+    ),
+    _Topic(GlosaTopic.horario, {
+      'horario',
+      'horarios',
+      'hora',
+      'horas',
+      'manha',
+      'tarde',
+      'noite',
+      'segunda',
+      'terca',
+      'quarta',
+      'quinta',
+      'sexta',
+      'sabado',
+      'domingo',
+      'feriado',
+      'feriados',
     }, pattern: RegExp(r'^\d+h\d*$')),
-    _Topic('📄', 'DOCUMENTO', {
-      'documento', 'documentos', 'rg', 'cpf', 'cartao', 'carteirinha',
-      'comprovante', 'receita', 'identidade',
+    _Topic(GlosaTopic.documento, {
+      'documento',
+      'documentos',
+      'rg',
+      'cpf',
+      'cartao',
+      'carteirinha',
+      'comprovante',
+      'receita',
+      'identidade',
     }),
-    _Topic('🚶', 'FILA', {
-      'fila', 'prioridade', 'preferencial', 'prioritario', 'prioritaria',
+    _Topic(GlosaTopic.fila, {
+      'fila',
+      'prioridade',
+      'preferencial',
+      'prioritario',
+      'prioritaria',
     }),
-    _Topic('📍', 'LOCAL', {
-      'unidade', 'local', 'endereco', 'predio', 'andar', 'sala', 'balcao',
-      'guiche', 'recepcao', 'entrada', 'portaria',
+    _Topic(GlosaTopic.local, {
+      'unidade',
+      'local',
+      'endereco',
+      'predio',
+      'andar',
+      'sala',
+      'balcao',
+      'guiche',
+      'recepcao',
+      'entrada',
+      'portaria',
+      'posto',
     }),
   ];
 
-  static final _defaultTopic = _Topic('➡️', 'INFO', const {});
+  static final _defaultTopic = _Topic(GlosaTopic.info, const {});
 }
 
 enum _Kind { context, object, verb }
@@ -365,8 +545,7 @@ class _Entry {
 }
 
 class _Topic {
-  final String icon;
-  final String label;
+  final GlosaTopic topic;
   final Set<String> keywords;
   final RegExp? pattern;
 
@@ -377,8 +556,7 @@ class _Topic {
   final String? extraVerb;
 
   _Topic(
-    this.icon,
-    this.label,
+    this.topic,
     this.keywords, {
     this.pattern,
     this.absorbs = const {},

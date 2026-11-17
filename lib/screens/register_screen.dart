@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 import '../utils/validators.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/auth_layout.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/password_field.dart';
 
@@ -46,9 +46,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Conta criada. Bem-vindo(a), ${user.firstName}!')),
+        SnackBar(
+          content: Text('Conta criada. Boas-vindas, ${user.firstName}!'),
+        ),
       );
-      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (e, stack) {
@@ -61,93 +64,87 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const AppLogo(),
-                    const SizedBox(height: 24),
-                    Text('Criar conta',
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    const Text(
-                        'Com a conta você pode cadastrar e cuidar dos locais que indicar.'),
-                    const SizedBox(height: 16),
-                    if (_error != null) ...[
-                      ErrorBanner(_error!),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _nameController,
-                      textInputAction: TextInputAction.next,
-                      textCapitalization: TextCapitalization.words,
-                      validator: Validators.name,
-                      decoration: const InputDecoration(
-                        labelText: 'Nome',
-                        hintText: 'Como quer ser chamado(a)',
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      validator: Validators.email,
-                      decoration: const InputDecoration(
-                        labelText: 'E-mail',
-                        hintText: 'nome@exemplo.com',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    PasswordField(
-                      controller: _passwordController,
-                      label: 'Senha',
-                      hint: 'Pelo menos 6 caracteres',
-                      validator: Validators.password,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    PasswordField(
-                      controller: _confirmController,
-                      label: 'Confirmar senha',
-                      hint: 'Digite a senha de novo',
-                      validator: (v) =>
-                          Validators.confirmPassword(v, _passwordController.text),
-                      onSubmitted: (_) => _submit(),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _loading ? null : _submit,
-                      child: _loading
-                          ? const SizedBox.square(
-                              dimension: 22,
-                              child: CircularProgressIndicator(strokeWidth: 3))
-                          : const Text('Criar conta'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () => Navigator.of(context)
-                              .pushReplacementNamed(AppRoutes.login),
-                      child: const Text('Já tem conta? Entrar'),
-                    ),
-                  ],
-                ),
+    return AuthLayout(
+      title: 'Crie sua conta',
+      subtitle: 'Com ela você indica locais e mantém as informações em dia.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null) ...[
+              ErrorBanner(_error!),
+              const SizedBox(height: 16),
+            ],
+            TextFormField(
+              controller: _nameController,
+              textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.words,
+              validator: Validators.name,
+              decoration: const InputDecoration(
+                labelText: 'Nome',
+                hintText: 'Como quer ser chamado(a)',
+                prefixIcon: Icon(Icons.person_outline),
               ),
             ),
-          ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              validator: Validators.email,
+              decoration: const InputDecoration(
+                labelText: 'E-mail',
+                hintText: 'nome@exemplo.com',
+                prefixIcon: Icon(Icons.alternate_email),
+              ),
+            ),
+            const SizedBox(height: 16),
+            PasswordField(
+              controller: _passwordController,
+              label: 'Senha',
+              hint: 'Pelo menos 6 caracteres',
+              validator: Validators.password,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 16),
+            PasswordField(
+              controller: _confirmController,
+              label: 'Confirmar senha',
+              hint: 'Digite a senha de novo',
+              validator: (v) =>
+                  Validators.confirmPassword(v, _passwordController.text),
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _loading ? null : _submit,
+              child: _loading
+                  ? const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Criar conta'),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text('Já tem conta?'),
+                TextButton(
+                  onPressed: _loading
+                      ? null
+                      : () =>
+                            Navigator.of(context)
+                                .pushReplacementNamed(AppRoutes.login),
+                  child: const Text('Entrar'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -39,10 +39,14 @@ class _PasswordFieldState extends State<PasswordField> {
         labelText: widget.label,
         hintText: widget.hint,
         prefixIcon: const Icon(Icons.lock_outline),
-        suffixIcon: IconButton(
-          tooltip: _obscure ? 'Mostrar senha' : 'Esconder senha',
-          icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-          onPressed: () => setState(() => _obscure = !_obscure),
+        // ExcludeFocusTraversal: o "próximo campo" (Enter/Tab) pula este
+        // botão e vai direto para o campo seguinte.
+        suffixIcon: ExcludeFocusTraversal(
+          child: IconButton(
+            tooltip: _obscure ? 'Mostrar senha' : 'Esconder senha',
+            icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+            onPressed: () => setState(() => _obscure = !_obscure),
+          ),
         ),
       ),
     );
