@@ -46,6 +46,12 @@ class DatabaseService {
         await _createTables(db);
         await _insertSampleData(db);
       },
+      // Roda quando _version aumenta, em quem já tem o banco criado.
+      // Exemplo, se a versão 2 acrescentar o telefone do local:
+      //   if (oldVersion < 2) {
+      //     await db.execute('ALTER TABLE places ADD COLUMN phone TEXT');
+      //   }
+      onUpgrade: (db, oldVersion, newVersion) async {},
     );
   }
 

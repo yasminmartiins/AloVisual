@@ -6,23 +6,13 @@ class Validators {
 
   static final _emailRegex = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
 
-  static String? required(String? value, {String field = 'Este campo'}) {
-    if (value == null || value.trim().isEmpty) {
-      return '$field é obrigatório.';
-    }
-    return null;
-  }
+  static bool _isEmpty(String? value) => value == null || value.trim().isEmpty;
 
-  static String? name(String? value) {
-    final empty = required(value, field: 'O nome');
-    if (empty != null) return empty;
-    if (value!.trim().length < 3) return 'Digite pelo menos 3 letras.';
-    return null;
-  }
+  static String? name(String? value) =>
+      minLength(value, 3, field: 'o seu nome');
 
   static String? email(String? value) {
-    final empty = required(value, field: 'O e-mail');
-    if (empty != null) return empty;
+    if (_isEmpty(value)) return 'Preencha o e-mail.';
     if (!_emailRegex.hasMatch(value!.trim())) {
       return 'Digite um e-mail válido, como nome@exemplo.com.';
     }
@@ -30,7 +20,7 @@ class Validators {
   }
 
   static String? password(String? value) {
-    if (value == null || value.isEmpty) return 'A senha é obrigatória.';
+    if (value == null || value.isEmpty) return 'Preencha a senha.';
     if (value.length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
     return null;
   }
@@ -41,11 +31,12 @@ class Validators {
     return null;
   }
 
+  /// Campo obrigatório com tamanho mínimo.
+  /// [field] vai no meio da frase: "Preencha [field]." (ex.: "o endereço").
   static String? minLength(String? value, int min, {required String field}) {
-    final empty = required(value, field: field);
-    if (empty != null) return empty;
+    if (_isEmpty(value)) return 'Preencha $field.';
     if (value!.trim().length < min) {
-      return '$field precisa ter pelo menos $min caracteres.';
+      return 'Escreva pelo menos $min caracteres.';
     }
     return null;
   }
