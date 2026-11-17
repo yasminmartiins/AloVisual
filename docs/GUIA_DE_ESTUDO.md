@@ -33,23 +33,33 @@ Tela (screens/)  →  Serviço (services/)  →  SQLite
    - no `onUpgrade`, descomente o exemplo (`ALTER TABLE places ADD COLUMN phone TEXT`).
    Sem isso, quem já tinha o banco criado não ganha a coluna nova.
 3. **Formulário** `lib/screens/place_form_screen.dart`: crie `_phoneController` (inicie no `initState` e faça `dispose`), acrescente um `TextFormField` e passe `phone: _phoneController.text.trim()` ao montar o `Place` no `_save()`.
-4. **Detalhes** `lib/screens/place_detail_screen.dart`: mostre o telefone em `_Details` (copie a `Row` do endereço e troque o ícone por `Icons.phone`).
+4. **Detalhes** `lib/screens/place_detail_screen.dart`: mostre o telefone no cabeçalho `_Header` (junto do endereço) ou crie mais uma `_Section` em `_Body`, com o ícone `Icons.phone`.
 5. Rode `flutter test` e teste no app.
 
 > Atalho no navegador: em vez do `onUpgrade`, dá para apagar os dados do site (F12 → Application → Storage → Clear site data) para o banco ser recriado do zero.
 
 ## Pedido: "acrescente uma categoria" (ex.: Farmácia)
 
-Só `lib/models/place_category.dart`: acrescente `farmacia('Farmácia', Icons.local_pharmacy_outlined),`. O formulário e os cards usam a lista do enum automaticamente.
+Só `lib/models/place_category.dart`: acrescente `farmacia('Farmácia', Icons.local_pharmacy_outlined, Color(0xFF2B8A3E)),` (nome, ícone e cor). O formulário e os cards usam a lista do enum automaticamente.
 
 ## Pedido: "acrescente um recurso de acessibilidade" (ex.: Atendimento prioritário)
 
-1. `lib/models/accessibility_feature.dart`: novo item do enum (emoji, nomes, coluna, cor).
+1. `lib/models/accessibility_feature.dart`: novo item do enum (ícone, nomes, dica, coluna, cor).
 2. `lib/models/place.dart`: novo `bool`, mais um caso no `features`, no `has()`, no `toMap` e no `fromMap`.
 3. `lib/services/database_service.dart`: nova coluna `INTEGER NOT NULL DEFAULT 0` (e `_version`/`onUpgrade`, como no telefone).
 4. `lib/screens/place_form_screen.dart`: no `_save()`, preencha o novo `bool` com `_features.contains(...)`.
 
 Filtro, selo e caixa de seleção aparecem sozinhos, porque as telas percorrem `AccessibilityFeature.values`.
+
+## Pedido: "acrescente ou corrija um local que já vem no app"
+
+Os locais iniciais estão em `lib/data/real_places.dart`. Eles só são gravados quando o banco é criado, então, depois de mudar o arquivo, apague os dados do site no navegador (F12 → Application → Storage → Clear site data) para o banco ser recriado.
+
+## Pedido: "mude a aparência"
+
+- Cores e fonte: `lib/theme/app_theme.dart` (classe `AppColors`).
+- Tamanhos de tela: `lib/utils/responsive.dart` (`compact` até 599 px, `medium` até 1023 px, `expanded` acima).
+- Cada tela tem uma versão estreita e uma larga. Ex.: `HomeScreen` tem `_buildNarrow` (celular) e `_buildWide` (notebook).
 
 ## Pedido: "mude uma validação"
 

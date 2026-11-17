@@ -1,14 +1,18 @@
-# AlôVisual 🤟
+# AlôVisual
 
-Aplicativo em **Flutter** para encontrar estabelecimentos (hospitais, bancos, lojas, repartições públicas) que oferecem **atendimento acessível para pessoas surdas**, e para a própria comunidade cadastrar esses locais.
+**Atendimento que se vê.** Aplicativo em Flutter para encontrar estabelecimentos com atendimento acessível para pessoas surdas, como hospitais, bancos, museus e serviços públicos. A própria comunidade também pode cadastrar esses locais.
 
 Projeto Final (P2) da disciplina de desenvolvimento multiplataforma.
 
+| Celular | Notebook |
+| --- | --- |
+| ![Tela inicial no celular](docs/telas/home_celular.png) | ![Tela inicial no notebook](docs/telas/home_notebook.png) |
+
 ## O problema
 
-Muitas pessoas surdas têm a **Libras como primeira língua** e o português escrito como segunda. Textos longos e cheios de conectivos cansam e dificultam a leitura rápida. Além disso, não é fácil saber de antemão se um lugar tem intérprete, se atende por mensagem (sem precisar ligar) ou se chama pelo painel visual.
+Muitas pessoas surdas têm a **Libras como primeira língua** e o português escrito como segunda. Textos longos e cheios de conectivos cansam e dificultam a leitura rápida. Além disso, é difícil saber antes de sair de casa se um lugar atende em Libras, se dá para falar por mensagem (sem precisar ligar) ou se a chamada é por painel visual.
 
-O AlôVisual junta essas informações em um só lugar e oferece o botão **"Ver em Libras"**, que reescreve a explicação do atendimento na estrutura visual da **Glosa** (forma escrita que representa a sintaxe da Libras).
+O AlôVisual reúne essas informações e oferece o botão **"Ver em Libras"**, que reescreve a explicação do atendimento na estrutura visual da **Glosa**, a forma escrita usada para representar a sintaxe da Libras.
 
 ## Funcionalidades
 
@@ -16,41 +20,47 @@ O AlôVisual junta essas informações em um só lugar e oferece o botão **"Ver
 - Cadastro de usuário (nome, e-mail, senha e confirmação de senha)
 - Login e logout (com confirmação)
 - Sessão lembrada: ao reabrir o app, o usuário continua logado
-- Telas protegidas: sem login, qualquer rota interna redireciona para o login (inclusive digitando o endereço no navegador)
+- Telas protegidas: sem login, qualquer rota interna leva ao login, até digitando o endereço no navegador
 - Tratamento de erros: campos vazios, e-mail inválido, senha curta, senhas diferentes, e-mail já cadastrado, e-mail ou senha incorretos
 
-**Tela inicial (Home)**
-- Lista de locais com **selos coloridos** no card:
-  - 🤟 Intérprete de Libras
-  - 💬 Atendimento por WhatsApp / Texto (sem precisar ligar)
-  - 👀 Painel visual / Senha luminosa
-- **Filtros rápidos** no topo (podem ser combinados) e filtro **"Meus locais"**
-- Busca por nome ou endereço
+**Tela inicial**
+- Painel com o total de locais, de cidades e de locais por recurso (contado no próprio SQL)
+- Cards com **selos coloridos** dos recursos de acessibilidade:
+  - **Libras**: intérprete (presencial ou por vídeo) ou equipe que sinaliza
+  - **WhatsApp / Texto**: atendimento por mensagem, sem precisar ligar
+  - **Painel visual**: senha luminosa ou chamada na tela
+- **Filtros rápidos** combináveis, filtro por **cidade**, "Meus locais" e busca por nome, endereço ou cidade
 
 **CRUD de locais** (somente após o login)
-- **Criar:** botão "+ Novo local" abre o formulário com nome, categoria, endereço, recursos de acessibilidade e descrição do atendimento
-- **Ler:** lista na Home e tela de detalhes
-- **Atualizar:** quem cadastrou o local pode editá-lo
-- **Excluir:** quem cadastrou pode excluir, com confirmação
-- Cada local fica vinculado ao usuário que o cadastrou: só o dono vê os botões de editar e excluir, e o banco também recusa a alteração vinda de outro usuário
+- **Criar:** formulário em três etapas (dados do local, recursos e descrição do atendimento)
+- **Ler:** lista/grade na tela inicial e tela de detalhes
+- **Atualizar** e **Excluir** (com confirmação): só para quem cadastrou o local. O banco também recusa alterações de outro usuário.
+- Link para o **site oficial** do local
 
 **Botão "Ver em Libras"**
-- Nos detalhes do local, troca o texto em português por um quadro de **alto contraste** (fundo preto, letras grandes, ícones e palavras-chave em caixa alta). Clicando de novo, volta para o português.
+- Nos detalhes, alterna entre o texto em português e um quadro de **alto contraste** (fundo escuro, palavras-chave em amarelo, letras grandes e ícones).
 - Funciona **sem internet e sem vídeos**: a conversão é feita por regras no próprio app.
-- No formulário há uma **prévia** para quem está cadastrando ver como o texto vai ficar.
+- No formulário, a **prévia** mostra o resultado enquanto se digita (ao lado do formulário no notebook; em uma janela no celular).
 
-Exemplo:
+| Texto original | Ver em Libras |
+| --- | --- |
+| Para ser atendido nesta unidade, não é necessário ligar; basta enviar uma mensagem no WhatsApp da recepção e aguardar a chamada no painel. | **LOCAL:** UNIDADE ATENDIMENTO<br>**NÃO · LIGAÇÃO:** NÃO PRECISAR<br>**CHAMAR:** WHATSAPP RECEPÇÃO MENSAGEM ENVIAR<br>**ESPERAR:** PAINEL VISUAL OLHAR |
 
-> Para ser atendido nesta unidade, não é necessário ligar; basta enviar uma mensagem no WhatsApp da recepção e aguardar a chamada no painel.
+## Design
 
-vira
+- **Celular, tablet e notebook:** o layout muda conforme a largura da tela (`lib/utils/responsive.dart`):
+  - **até 599 px (celular):** lista de cards, chips de filtro e botão flutuante
+  - **600 a 1023 px (tablet):** grade de 2 colunas
+  - **a partir de 1024 px (notebook):** barra lateral de filtros, grade de cards, login em tela dividida, detalhes em duas colunas e prévia do "Ver em Libras" ao lado do formulário
+- **Fonte Atkinson Hyperlegible**, criada pelo Braille Institute para facilitar a leitura (licença OFL, em `assets/fonts/`)
+- **Ícones vetoriais** (Material Icons) e **SVG** próprios para o logo e as ilustrações (`assets/svg/`). Não há emojis.
+- **Alto contraste** no quadro de Libras e cores diferentes para cada recurso e categoria
 
-```
-📍 LOCAL: UNIDADE ATENDIMENTO
-❌ LIGAÇÃO: NÃO PRECISAR
-💬 CHAMAR: WHATSAPP RECEPÇÃO MENSAGEM ENVIAR
-👀 ESPERAR: PAINEL VISUAL OLHAR
-```
+Imagens de todas as telas nos três tamanhos ficam em [`docs/telas/`](docs/telas/).
+
+| Login (notebook) | Detalhes com "Ver em Libras" (tablet) |
+| --- | --- |
+| ![Login](docs/telas/login_notebook.png) | ![Detalhes](docs/telas/detalhes_tablet.png) |
 
 ## Tecnologias utilizadas
 
@@ -61,12 +71,14 @@ vira
 | SQLite (`sqflite`) | Base de dados local |
 | `sqflite_common_ffi_web` | SQLite no navegador (WebAssembly + IndexedDB) |
 | `crypto` | Hash SHA-256 das senhas |
-| `shared_preferences` | Guardar a sessão do usuário logado |
+| `shared_preferences` | Sessão do usuário logado |
+| `flutter_svg` | Logo e ilustrações em SVG |
+| `url_launcher` | Abrir o site oficial do local |
 | `flutter_test` + `sqflite_common_ffi` | Testes automatizados |
 
 ## Como executar
 
-Pré-requisitos: [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x instalado (`flutter doctor` sem erros para a plataforma escolhida).
+Pré-requisito: [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x instalado (`flutter doctor` sem erros para a plataforma escolhida).
 
 ```bash
 git clone <url-do-repositorio> alovisual
@@ -86,29 +98,33 @@ flutter run -d chrome
 flutter run
 ```
 
-**Testes automatizados:**
+**Testes automatizados** (banco, autenticação, Glosa, formulário e o layout das telas em três tamanhos):
 
 ```bash
 flutter test
 ```
 
-> Dica: clone o projeto em uma pasta **sem acentos ou espaços** no caminho. Algumas ferramentas do Dart no Windows falham com caminhos como `C:\...\AlôVisual`.
+**Gerar de novo as imagens das telas** em `docs/telas/`:
 
-Na primeira execução o banco já vem com **3 locais de exemplo** (cadastrados pela "Equipe AlôVisual"). Para testar, crie uma conta na tela de cadastro.
+```bash
+flutter test test/screens_layout_test.dart --update-goldens
+```
+
+> Dica: clone o projeto em uma pasta **sem acentos nem espaços** no caminho. No Windows, algumas ferramentas do Dart falham com caminhos como `C:\...\AlôVisual`.
 
 ## Autenticação
 
 A autenticação é **local**, feita sobre a própria base SQLite (`lib/services/auth_service.dart`):
 
-1. **Cadastro:** o e-mail é normalizado (minúsculas, sem espaços) e verificado na tabela `users` (a coluna é `UNIQUE`). A senha **não é salva**: o app gera um *salt* aleatório de 16 bytes e grava apenas o hash **SHA-256** de `salt + senha`, repetido 10.000 vezes.
+1. **Cadastro:** o e-mail é normalizado (minúsculas, sem espaços) e conferido na tabela `users`, onde a coluna é `UNIQUE`. A senha **não é salva**: o app gera um *salt* aleatório de 16 bytes e grava só o hash **SHA-256** de `salt + senha`, repetido 10.000 vezes.
 2. **Login:** busca o usuário pelo e-mail, recalcula o hash com o *salt* dele e compara. A mensagem de erro é a mesma para e-mail inexistente e senha errada, para não revelar quais e-mails existem.
-3. **Sessão:** o id do usuário logado fica no `SharedPreferences`; ao abrir o app, `restoreSession()` recupera o usuário.
+3. **Sessão:** o id do usuário logado fica no `SharedPreferences`. Ao abrir o app, `restoreSession()` recupera o usuário.
 4. **Logout:** apaga a sessão e volta para o login, limpando a pilha de telas.
-5. **Proteção de telas:** todas as rotas passam por `AppRoutes.onGenerateRoute` (`lib/routes/app_routes.dart`), que manda para o login quem tenta abrir uma tela interna sem estar autenticado.
+5. **Proteção de telas:** toda rota passa por `AppRoutes.onGenerateRoute` (`lib/routes/app_routes.dart`), que manda para o login quem tenta abrir uma tela interna sem estar autenticado.
 
 ## Base de dados
 
-SQLite, arquivo `alo_visual.db`. No Android fica na pasta de bancos do app; no navegador, o SQLite roda em WebAssembly (`web/sqlite3.wasm`) e os dados ficam no IndexedDB.
+SQLite, arquivo `alovisual.db`. No Android, ele fica na pasta de bancos do app. No navegador, o SQLite roda em WebAssembly (`web/sqlite3.wasm`) e os dados ficam no IndexedDB.
 
 Todo o SQL fica em `lib/services/database_service.dart`.
 
@@ -129,7 +145,8 @@ Todo o SQL fica em `lib/services/database_service.dart`.
 | --- | --- | --- |
 | id | INTEGER | chave primária |
 | user_id | INTEGER | chave estrangeira para `users(id)`, `ON DELETE CASCADE` |
-| name, address | TEXT | |
+| name, address, city | TEXT | |
+| website | TEXT | opcional |
 | category | TEXT | nome do enum `PlaceCategory` |
 | has_libras, has_text_service, has_visual_panel | INTEGER | 0 ou 1 (SQLite não tem booleano) |
 | description | TEXT | texto convertido pelo "Ver em Libras" |
@@ -137,45 +154,56 @@ Todo o SQL fica em `lib/services/database_service.dart`.
 
 `UPDATE` e `DELETE` usam `WHERE id = ? AND user_id = ?`, então só o dono do registro consegue alterá-lo.
 
+## Fontes dos dados
+
+O banco já vem com **8 locais reais** (`lib/data/real_places.dart`), pesquisados em novembro de 2026. Um recurso só foi marcado quando alguma fonte o confirma. Por isso **nenhum local tem "painel visual"**: não encontramos fonte que confirme painel ou senha luminosa nesses lugares. Informações de atendimento mudam, e o app sugere conferir no site oficial antes de ir.
+
+| Local | Cidade | Fontes |
+| --- | --- | --- |
+| INES – Instituto Nacional de Educação de Surdos | Rio de Janeiro - RJ | [visita setorial](https://www.gov.br/pt-br/servicos/realizar-visita-setorial-ao-instituto-nacional-de-educacao-de-surdos), [acervo histórico](https://www.gov.br/pt-br/servicos/realizar-consulta-no-acervo-historico-do-ines) |
+| Pinacoteca de São Paulo – Pina Luz | São Paulo - SP | [acessibilidade](https://pinacoteca.org.br/en/visita/acessibilidade/), [visita em Libras](https://pinacoteca.org.br/en/programacao/atividades/visita-especial/visita-educativa-em-libras/) |
+| Museu do Amanhã | Rio de Janeiro - RJ | [acessibilidade](https://museudoamanha.org.br/visite/acessibilidade) |
+| Central de Libras – Prefeitura de Curitiba | Curitiba - PR | [cartilha da Prefeitura (PDF)](https://mid.curitiba.pr.gov.br/2024/00459572.pdf), [notícia](https://www.curitiba.pr.gov.br/noticias/central-de-libras-comemora-10-anos-na-vida-da-comunidade-surda-de-curitiba/72818) |
+| Poupatempo Sé | São Paulo - SP | [site oficial](https://www.poupatempo.sp.gov.br/), [Libras no app](https://abcdoabc.com.br/cidadaos-surdos-de-todo-o-estado-ja-podem-solicitar-atendimento-em-libras-no-app-do-poupatempo/) |
+| InCor – Instituto do Coração (HC-FMUSP) | São Paulo - SP | [site oficial](https://www2.incor.usp.br/sites/incor2024/), [convênio São Libras](https://www.abcdoabc.com.br/sedpcd-e-hc-firmam-convenio-para-o-programa-sao-libras/) |
+| CAIXA – Agência Sé | São Paulo - SP | [Libras na CAIXA](https://www.caixa.gov.br/atendimento/libras/Paginas/default.aspx), [WhatsApp CAIXA](https://www.caixa.gov.br/atendimento/canais-digitais/whatsapp/Paginas/default.aspx), [notícia](https://abcdoabc.com.br/caixa-atendimento-libras-canais-fisicos/) |
+| il Sordo Gelateria – Treze de Julho | Aracaju - SE | [site oficial](https://ilsordo.com), [Agência Sebrae](https://agenciasebrae.com.br/cultura-empreendedora/inclusao-para-todos-empreendedor-surdo-cria-franquia-de-gelatos-e-fatura-r-16-milhao-por-ano) |
+
 ## Estrutura do projeto
 
 ```
 lib/
-├── main.dart                     # inicia o banco (web), restaura a sessão e abre o app
-├── routes/app_routes.dart        # rotas nomeadas + proteção das telas
-├── models/
-│   ├── app_user.dart             # usuário
-│   ├── place.dart                # local (com toMap/fromMap)
-│   ├── place_category.dart       # categorias (enum)
-│   ├── accessibility_feature.dart# recursos: Libras, Texto, Painel (enum)
-│   └── glosa_line.dart           # uma linha do quadro "Ver em Libras"
+├── main.dart                      # inicia o banco (web), restaura a sessão e abre o app
+├── routes/app_routes.dart         # rotas nomeadas + proteção das telas
+├── data/real_places.dart          # os 8 locais reais que vêm no banco
+├── models/                        # AppUser, Place, PlaceCategory, AccessibilityFeature,
+│                                  # PlaceStats, GlosaLine
 ├── services/
-│   ├── auth_service.dart         # cadastro, login, logout, sessão, hash
-│   ├── database_service.dart     # tabelas e CRUD (SQLite)
-│   └── glosa_service.dart        # conversão português → Glosa
-├── screens/
-│   ├── login_screen.dart
-│   ├── register_screen.dart
-│   ├── home_screen.dart          # lista, busca e filtros
-│   ├── place_form_screen.dart    # criar / editar local
-│   └── place_detail_screen.dart  # detalhes, Ver em Libras, editar, excluir
-├── widgets/                      # componentes reutilizáveis (card, selo, quadro de Glosa...)
-├── theme/app_theme.dart          # cores e estilos
-└── utils/                        # validações e formatação de data
-test/                             # testes do banco, da autenticação, da Glosa e do formulário
+│   ├── auth_service.dart          # cadastro, login, logout, sessão, hash
+│   ├── database_service.dart      # tabelas, CRUD, filtros e totais (SQLite)
+│   └── glosa_service.dart         # conversão português → Glosa
+├── screens/                       # login, cadastro, início, formulário, detalhes
+├── widgets/                       # logo, card, selos, quadro de Libras, layout do login...
+├── theme/app_theme.dart           # cores, fonte e estilos
+└── utils/                         # validações, datas e tamanhos de tela
+assets/
+├── fonts/                         # Atkinson Hyperlegible (OFL)
+└── svg/                           # logo, ondas e ilustração de lista vazia
+test/                              # testes do banco, autenticação, Glosa, formulário e layout
+docs/                              # guia de estudo e imagens das telas
 ```
 
 ## Como funciona a conversão para Glosa
 
-`lib/services/glosa_service.dart` aplica regras simples, frase por frase:
+`lib/services/glosa_service.dart` aplica regras simples, trecho por trecho:
 
 1. Divide o texto em trechos (pontuação, vírgula, " e ", " mas ").
-2. Remove artigos, preposições e conectivos ("o", "de", "para", "basta"...).
-3. Coloca verbos no infinitivo e troca palavras por formas mais diretas ("aguarde" → ESPERAR, "necessário" → PRECISAR).
+2. Remove artigos, preposições, pronomes e conectivos ("o", "de", "para", "ele", "basta"...).
+3. Coloca os verbos no infinitivo e troca palavras por formas mais diretas ("aguarde" → ESPERAR, "necessário" → PRECISAR).
 4. Reordena: **lugar/canal → objeto → NÃO → ação**, deixando o verbo no fim.
-5. Dá um tema com ícone a cada linha (📍 LOCAL, 💬 CHAMAR, 📞 LIGAÇÃO, 👀 ESPERAR, 🕐 HORÁRIO, 📄 DOCUMENTO...). Se houver negação, o ícone vira ❌.
+5. Dá a cada linha um tema com ícone (LOCAL, CHAMAR, LIGAÇÃO, ESPERAR, HORÁRIO, DOCUMENTO...). Se houver negação, a linha aparece em vermelho, com um ícone de proibido.
 
-É uma **aproximação didática** da estrutura da Libras, não substitui um intérprete.
+É uma **aproximação didática** da estrutura da Libras e não substitui um intérprete.
 
 ## Autora
 
