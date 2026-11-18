@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/accessibility_feature.dart';
 import '../models/place.dart';
@@ -6,16 +9,18 @@ import '../models/place_category.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/glosa_service.dart';
+import '../services/libras_avatar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
 import '../utils/validators.dart';
 import '../widgets/libras_description.dart';
+import '../widgets/place_image.dart';
 
 /// Formulário para criar (CREATE) ou editar (UPDATE) um local.
 /// Se [place] vier preenchido, é edição; se vier null, é cadastro novo.
 ///
-/// No notebook, ao lado do formulário, aparece a prévia do "Ver em
-/// Libras", atualizada enquanto a pessoa digita.
+/// No notebook, ao lado do formulário, aparecem a foto e a prévia das
+/// palavras-chave, atualizadas enquanto a pessoa preenche.
 class PlaceFormScreen extends StatefulWidget {
   const PlaceFormScreen({super.key, this.place});
 
@@ -31,10 +36,17 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
   late final TextEditingController _addressController;
   late final TextEditingController _cityController;
   late final TextEditingController _websiteController;
+  late final TextEditingController _whatsappController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _hoursController;
   late final TextEditingController _descriptionController;
 
   PlaceCategory? _category;
   late final Set<AccessibilityFeature> _features;
+
+  /// Foto escolhida pelo usuário (bytes). Começa com a foto atual.
+  Uint8List? _photo;
   bool _saving = false;
 
   bool get _isEditing => widget.place != null;
@@ -47,19 +59,88 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
     _addressController = TextEditingController(text: place?.address);
     _cityController = TextEditingController(text: place?.city);
     _websiteController = TextEditingController(text: place?.website);
+    _whatsappController = TextEditingController(text: place?.whatsapp);
+    _phoneController = TextEditingController(text: place?.phone);
+    _emailController = TextEditingController(text: place?.email);
+    _hoursController = TextEditingController(text: place?.openingHours);
     _descriptionController = TextEditingController(text: place?.description);
     _category = place?.category;
     _features = {...?place?.features};
+    _photo = place?.photo;
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _addressController.dispose();
-    _cityController.dispose();
-    _websiteController.dispose();
-    _descriptionController.dispose();
+    for (final c in [
+      _nameController,
+      _addressController,
+      _cityController,
+      _websiteController,
+      _whatsappController,
+      _phoneController,
+      _emailController,
+      _hoursController,
+      _descriptionController,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  /// Abre a galeria (ou o seletor de arquivos no navegador). A imagem é
+  /// reduzida para no máximo 1280 px, para o banco não ficar pesado.
+  Future<void> _pickPhoto() async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 80,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      setState(() => _photo = bytes);
+    } catch (e) {
+      debugPrint('Erro ao escolher foto: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir a foto.')),
+      );
+    }
+  }
+
+  String? _optional(TextEditingController c) {
+    final value = c.text.trim();
+    return value.isEmpty ? null : value;
+  }
+
+  /// Monta o Place com o que está nos campos (também usado na prévia).
+  Place _currentPlace() {
+    final now = DateTime.now();
+    final original = widget.place;
+    return Place(
+      id: original?.id,
+      userId: original?.userId ?? AuthService.instance.currentUser?.id ?? 0,
+      name: _nameController.text.trim(),
+      category: _category ?? PlaceCategory.outro,
+      address: _addressController.text.trim(),
+      city: _cityController.text.trim(),
+      website: _optional(_websiteController),
+      whatsapp: _optional(_whatsappController),
+      phone: _optional(_phoneController),
+      email: _optional(_emailController),
+      openingHours: _optional(_hoursController),
+      photo: _photo,
+      // A foto do app só continua se o usuário não escolheu outra.
+      imageAsset: _photo == null ? original?.imageAsset : null,
+      photoCredit: _photo == null ? original?.photoCredit : null,
+      hasLibras: _features.contains(AccessibilityFeature.libras),
+      hasTextService: _features.contains(AccessibilityFeature.texto),
+      hasVisualPanel: _features.contains(AccessibilityFeature.painel),
+      description: _descriptionController.text.trim(),
+      createdAt: original?.createdAt ?? now,
+      updatedAt: now,
+    );
   }
 
   Future<void> _save() async {
@@ -67,25 +148,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
 
     setState(() => _saving = true);
     final db = DatabaseService.instance;
-    final now = DateTime.now();
-    final userId = AuthService.instance.currentUser!.id!;
-    final website = _websiteController.text.trim();
-
-    final place = Place(
-      id: widget.place?.id,
-      userId: widget.place?.userId ?? userId,
-      name: _nameController.text.trim(),
-      category: _category!,
-      address: _addressController.text.trim(),
-      city: _cityController.text.trim(),
-      website: website.isEmpty ? null : website,
-      hasLibras: _features.contains(AccessibilityFeature.libras),
-      hasTextService: _features.contains(AccessibilityFeature.texto),
-      hasVisualPanel: _features.contains(AccessibilityFeature.painel),
-      description: _descriptionController.text.trim(),
-      createdAt: widget.place?.createdAt ?? now,
-      updatedAt: now,
-    );
+    final place = _currentPlace();
 
     try {
       if (_isEditing) {
@@ -122,6 +185,20 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
         ),
       ),
     );
+  }
+
+  /// Mostra o texto digitado no avatar do VLibras.
+  Future<void> _testAvatar() async {
+    final ok = await LibrasAvatarService.play(_descriptionController.text);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'O avatar precisa de internet e funciona no navegador.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -179,6 +256,14 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
             step: 1,
             title: 'Sobre o local',
             children: [
+              _PhotoPicker(
+                preview: _currentPlace(),
+                onPick: _pickPhoto,
+                onRemove: _photo == null
+                    ? null
+                    : () => setState(() => _photo = null),
+              ),
+              SizedBox(height: gap),
               TextFormField(
                 controller: _nameController,
                 textInputAction: TextInputAction.next,
@@ -256,6 +341,62 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
           SizedBox(height: gap),
           _FormSection(
             step: 2,
+            title: 'Contatos e horário',
+            subtitle:
+                'Tudo opcional. O WhatsApp vira um botão na página do local.',
+            children: [
+              _ResponsivePair(
+                gap: gap,
+                first: TextFormField(
+                  controller: _whatsappController,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.optionalPhone,
+                  decoration: const InputDecoration(
+                    labelText: 'WhatsApp',
+                    hintText: '(11) 91234-5678',
+                    prefixIcon: Icon(Icons.chat_outlined),
+                  ),
+                ),
+                second: TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.optionalPhone,
+                  decoration: const InputDecoration(
+                    labelText: 'Telefone',
+                    hintText: '(11) 3123-4567',
+                    prefixIcon: Icon(Icons.call_outlined),
+                  ),
+                ),
+              ),
+              SizedBox(height: gap),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                validator: Validators.optionalEmail,
+                decoration: const InputDecoration(
+                  labelText: 'E-mail de atendimento',
+                  hintText: 'atendimento@exemplo.com.br',
+                  prefixIcon: Icon(Icons.mail_outline),
+                ),
+              ),
+              SizedBox(height: gap),
+              TextFormField(
+                controller: _hoursController,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Horário de funcionamento',
+                  hintText: 'Ex.: Segunda a sexta, das 8h às 17h',
+                  prefixIcon: Icon(Icons.schedule),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: gap),
+          _FormSection(
+            step: 3,
             title: 'Recursos de acessibilidade',
             subtitle: 'Marque tudo o que o local oferece.',
             children: [
@@ -295,7 +436,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
           ),
           SizedBox(height: gap),
           _FormSection(
-            step: 3,
+            step: 4,
             title: 'Como funciona o atendimento',
             subtitle:
                 'Frases curtas e diretas ficam melhores no "Ver em Libras".',
@@ -317,15 +458,22 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                   alignLabelWithHint: true,
                 ),
               ),
-              if (showPreviewButton)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _previewLibras,
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: _testAvatar,
                     icon: const Icon(Icons.sign_language),
-                    label: const Text('Pré-visualizar em Libras'),
+                    label: const Text('Testar no avatar'),
                   ),
-                ),
+                  if (showPreviewButton)
+                    TextButton.icon(
+                      onPressed: _previewLibras,
+                      icon: const Icon(Icons.view_agenda_outlined),
+                      label: const Text('Ver palavras-chave'),
+                    ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 24),
@@ -552,12 +700,12 @@ class _LivePreview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Prévia em Libras',
+          'Prévia das palavras-chave',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 4),
         const Text(
-          'Atualiza enquanto você escreve a etapa 3.',
+          'Atualiza enquanto você escreve a etapa 4.',
           style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 14),
@@ -567,6 +715,67 @@ class _LivePreview extends StatelessWidget {
               GlosaPanel(lines: GlosaService.convert(value.text)),
         ),
       ],
+    );
+  }
+}
+
+/// Área da foto: mostra a foto atual (ou a arte da categoria) e os
+/// botões para escolher ou remover.
+class _PhotoPicker extends StatelessWidget {
+  const _PhotoPicker({
+    required this.preview,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final Place preview;
+  final VoidCallback onPick;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        height: 170,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PlaceImage(place: preview, iconSize: 48),
+            Container(color: Colors.black.withValues(alpha: 0.25)),
+            Center(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onPick,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.ink,
+                    ),
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(
+                      preview.hasImage ? 'Trocar foto' : 'Adicionar foto',
+                    ),
+                  ),
+                  if (onRemove != null)
+                    FilledButton.icon(
+                      onPressed: onRemove,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Remover'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

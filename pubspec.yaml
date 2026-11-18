@@ -16,6 +16,7 @@ dependencies:
   shared_preferences: ^2.5.6    # sessão do usuário logado
   flutter_svg: ^2.4.0           # logo e ilustrações em SVG
   url_launcher: ^6.3.3          # abrir o site oficial do local
+  image_picker: ^1.2.4          # escolher foto do local
 
 dev_dependencies:
   flutter_test:
@@ -28,6 +29,7 @@ flutter:
 
   assets:
     - assets/svg/
+    - assets/images/places/
 
   # Atkinson Hyperlegible: fonte criada pelo Braille Institute para
   # máxima legibilidade (licença OFL, arquivo assets/fonts/OFL.txt).

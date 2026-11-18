@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../models/glosa_line.dart';
 import '../services/glosa_service.dart';
+import '../services/libras_avatar_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/responsive.dart';
 
-/// Texto do atendimento com o botão "Ver em Libras".
+enum _Mode { portugues, libras, palavras }
+
+/// Texto do atendimento com três formas de ver:
 ///
-/// Primeiro clique: troca o português pelo quadro de Glosa em alto
-/// contraste. Segundo clique: volta para o texto em português.
+/// - Português: o texto original.
+/// - Ver em Libras: o avatar 3D do VLibras faz os sinais (precisa de
+///   internet; aparece no canto da tela). Clicar de novo volta ao português.
+/// - Palavras-chave: quadro de alto contraste gerado pelo GlosaService,
+///   que funciona sem internet.
 class LibrasDescription extends StatefulWidget {
   const LibrasDescription({super.key, required this.text});
 
@@ -18,17 +25,67 @@ class LibrasDescription extends StatefulWidget {
 }
 
 class _LibrasDescriptionState extends State<LibrasDescription> {
-  bool _showLibras = false;
+  _Mode _mode = _Mode.portugues;
+  bool _loading = false;
+  bool? _avatarOk;
+
+  void _select(_Mode mode) {
+    // Clicar em "Ver em Libras" de novo volta para o português.
+    if (mode == _Mode.libras && _mode == _Mode.libras) mode = _Mode.portugues;
+    setState(() => _mode = mode);
+    if (mode == _Mode.libras) _playAvatar();
+  }
+
+  Future<void> _playAvatar() async {
+    if (!LibrasAvatarService.isAvailable) {
+      setState(() => _avatarOk = false);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _avatarOk = null;
+    });
+    final ok = await LibrasAvatarService.play(widget.text);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _avatarOk = ok;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final Widget content = switch (_mode) {
+      _Mode.portugues => Container(
+        key: const ValueKey('portugues'),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          widget.text,
+          style: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(fontSize: 17, height: 1.6),
+        ),
+      ),
+      _Mode.libras => _AvatarPanel(
+        key: const ValueKey('libras'),
+        loading: _loading,
+        ok: _avatarOk,
+        onPlay: _playAvatar,
+        onShowKeywords: () => _select(_Mode.palavras),
+      ),
+      _Mode.palavras => GlosaPanel(
+        key: const ValueKey('palavras'),
+        lines: GlosaService.convert(widget.text),
+      ),
+    };
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _LibrasToggle(
-          showLibras: _showLibras,
-          onChanged: (value) => setState(() => _showLibras = value),
-        ),
+        _ModeTabs(mode: _mode, onSelect: _select),
         const SizedBox(height: 14),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
@@ -37,39 +94,23 @@ class _LibrasDescriptionState extends State<LibrasDescription> {
             opacity: animation,
             child: SizeTransition(sizeFactor: animation, child: child),
           ),
-          child: _showLibras
-              ? GlosaPanel(
-                  key: const ValueKey('libras'),
-                  lines: GlosaService.convert(widget.text),
-                )
-              : Container(
-                  key: const ValueKey('portugues'),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    widget.text,
-                    style: Theme.of(context).textTheme.bodyLarge
-                        ?.copyWith(fontSize: 17, height: 1.6),
-                  ),
-                ),
+          child: content,
         ),
       ],
     );
   }
 }
 
-/// Botão de duas posições: "Português" | "Ver em Libras".
-class _LibrasToggle extends StatelessWidget {
-  const _LibrasToggle({required this.showLibras, required this.onChanged});
+/// Seletor de três posições: Português | Ver em Libras | Palavras-chave.
+class _ModeTabs extends StatelessWidget {
+  const _ModeTabs({required this.mode, required this.onSelect});
 
-  final bool showLibras;
-  final ValueChanged<bool> onChanged;
+  final _Mode mode;
+  final ValueChanged<_Mode> onSelect;
 
   @override
   Widget build(BuildContext context) {
+    final compact = context.isCompact;
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
@@ -80,40 +121,50 @@ class _LibrasToggle extends StatelessWidget {
       child: Row(
         children: [
           _option(
-            selected: !showLibras,
-            icon: Icons.notes,
-            label: 'Português',
-            onTap: () => onChanged(false),
-            selectedColor: Colors.white,
-            selectedText: AppColors.ink,
+            _Mode.portugues,
+            Icons.notes,
+            'Português',
+            compact,
+            Colors.white,
+            AppColors.ink,
           ),
           _option(
-            selected: showLibras,
-            icon: Icons.sign_language,
-            label: 'Ver em Libras',
-            onTap: () => onChanged(!showLibras),
-            selectedColor: AppColors.indigoDark,
-            selectedText: AppColors.amber,
+            _Mode.libras,
+            Icons.sign_language,
+            compact ? 'Libras' : 'Ver em Libras',
+            compact,
+            AppColors.indigo,
+            Colors.white,
+          ),
+          _option(
+            _Mode.palavras,
+            Icons.view_agenda_outlined,
+            compact ? 'Resumo' : 'Palavras-chave',
+            compact,
+            AppColors.indigoDark,
+            AppColors.amber,
           ),
         ],
       ),
     );
   }
 
-  Widget _option({
-    required bool selected,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    required Color selectedColor,
-    required Color selectedText,
-  }) {
+  Widget _option(
+    _Mode value,
+    IconData icon,
+    String label,
+    bool compact,
+    Color selectedColor,
+    Color selectedText,
+  ) {
+    final selected = mode == value;
+    final color = selected ? selectedText : AppColors.muted;
     return Expanded(
       child: Semantics(
         button: true,
         selected: selected,
         child: InkWell(
-          onTap: onTap,
+          onTap: () => onSelect(value),
           borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
@@ -134,17 +185,18 @@ class _LibrasToggle extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? selectedText : AppColors.muted,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: selected ? selectedText : AppColors.muted,
+                Icon(icon, size: 19, color: color),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                      fontSize: compact ? 13.5 : 14.5,
+                    ),
                   ),
                 ),
               ],
@@ -156,8 +208,127 @@ class _LibrasToggle extends StatelessWidget {
   }
 }
 
-/// Quadro de alto contraste (fundo escuro, palavras-chave amarelas,
-/// letras grandes) com as linhas em Glosa.
+/// Painel do avatar: explica o que está acontecendo e permite repetir.
+class _AvatarPanel extends StatelessWidget {
+  const _AvatarPanel({
+    super.key,
+    required this.loading,
+    required this.ok,
+    required this.onPlay,
+    required this.onShowKeywords,
+  });
+
+  final bool loading;
+  final bool? ok;
+  final VoidCallback onPlay;
+  final VoidCallback onShowKeywords;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = ok == false;
+    final title = loading
+        ? 'Abrindo o avatar...'
+        : failed
+        ? 'O avatar não abriu'
+        : 'O avatar está sinalizando';
+    final message = loading
+        ? 'Na primeira vez pode levar alguns segundos.'
+        : failed
+        ? 'O avatar em Libras precisa de internet e funciona na versão '
+              'para navegador. Veja as palavras-chave enquanto isso.'
+        : 'Olhe o canto da tela: o avatar do VLibras, tradutor oficial '
+              'do Governo Federal, faz os sinais em Libras.';
+
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: AppColors.brandGradient,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: loading
+                ? const Padding(
+                    padding: EdgeInsets.all(18),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: AppColors.amber,
+                    ),
+                  )
+                : Icon(
+                    failed ? Icons.wifi_off : Icons.sign_language,
+                    color: AppColors.amber,
+                    size: 34,
+                  ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (!failed)
+                      FilledButton.icon(
+                        onPressed: loading ? null : onPlay,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.amber,
+                          foregroundColor: AppColors.indigoDark,
+                          minimumSize: const Size(0, 44),
+                        ),
+                        icon: const Icon(Icons.replay),
+                        label: const Text('Ver de novo'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: onShowKeywords,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white54),
+                        minimumSize: const Size(0, 44),
+                      ),
+                      icon: const Icon(Icons.view_agenda_outlined),
+                      label: const Text('Palavras-chave'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Quadro de alto contraste (fundo escuro, palavras-chave amarelas,
+/// amarelos, letras grandes), gerado pelo GlosaService.
 class GlosaPanel extends StatelessWidget {
   const GlosaPanel({super.key, required this.lines, this.dense = false});
 
@@ -171,7 +342,7 @@ class GlosaPanel extends StatelessWidget {
     final contentSize = dense ? 15.0 : 21.0;
 
     return Semantics(
-      label: 'Texto em estrutura de Libras (Glosa)',
+      label: 'Palavras-chave do atendimento',
       child: Container(
         padding: EdgeInsets.all(dense ? 16 : 22),
         decoration: BoxDecoration(
@@ -191,7 +362,7 @@ class GlosaPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'LIBRAS · GLOSA',
+                  'PALAVRAS-CHAVE',
                   style: TextStyle(
                     color: AppColors.amber,
                     fontWeight: FontWeight.w700,

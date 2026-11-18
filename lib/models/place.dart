@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'accessibility_feature.dart';
 import 'place_category.dart';
 
@@ -17,15 +19,28 @@ class Place {
   /// Cidade e estado, ex.: "São Paulo - SP".
   final String city;
 
-  /// Site oficial (opcional).
+  // Contatos e horário (todos opcionais)
   final String? website;
+  final String? whatsapp;
+  final String? phone;
+  final String? email;
+  final String? openingHours;
+
+  /// Foto que já vem com o app (caminho em assets/images/places/).
+  final String? imageAsset;
+
+  /// Foto enviada pelo usuário (bytes da imagem, coluna BLOB).
+  final Uint8List? photo;
+
+  /// Autor e licença da foto, quando for de terceiros.
+  final String? photoCredit;
 
   final bool hasLibras;
   final bool hasTextService;
   final bool hasVisualPanel;
 
   /// Texto em português explicando como funciona o atendimento.
-  /// É este texto que o botão "Ver em Libras" converte para Glosa.
+  /// É este texto que o avatar do "Ver em Libras" traduz.
   final String description;
 
   final DateTime createdAt;
@@ -43,6 +58,13 @@ class Place {
     required this.address,
     required this.city,
     this.website,
+    this.whatsapp,
+    this.phone,
+    this.email,
+    this.openingHours,
+    this.imageAsset,
+    this.photo,
+    this.photoCredit,
     required this.hasLibras,
     required this.hasTextService,
     required this.hasVisualPanel,
@@ -64,38 +86,32 @@ class Place {
     AccessibilityFeature.painel => hasVisualPanel,
   };
 
+  bool get hasImage => photo != null || imageAsset != null;
+
   bool isOwnedBy(int? userId) => userId != null && this.userId == userId;
 
-  Place copyWith({
-    int? id,
-    int? userId,
-    String? name,
-    PlaceCategory? category,
-    String? address,
-    String? city,
-    String? website,
-    bool? hasLibras,
-    bool? hasTextService,
-    bool? hasVisualPanel,
-    String? description,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    String? ownerName,
-  }) => Place(
-    id: id ?? this.id,
+  Place copyWith({int? userId, String? name, bool? hasTextService}) => Place(
+    id: id,
     userId: userId ?? this.userId,
     name: name ?? this.name,
-    category: category ?? this.category,
-    address: address ?? this.address,
-    city: city ?? this.city,
-    website: website ?? this.website,
-    hasLibras: hasLibras ?? this.hasLibras,
+    category: category,
+    address: address,
+    city: city,
+    website: website,
+    whatsapp: whatsapp,
+    phone: phone,
+    email: email,
+    openingHours: openingHours,
+    imageAsset: imageAsset,
+    photo: photo,
+    photoCredit: photoCredit,
+    hasLibras: hasLibras,
     hasTextService: hasTextService ?? this.hasTextService,
-    hasVisualPanel: hasVisualPanel ?? this.hasVisualPanel,
-    description: description ?? this.description,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-    ownerName: ownerName ?? this.ownerName,
+    hasVisualPanel: hasVisualPanel,
+    description: description,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    ownerName: ownerName,
   );
 
   /// SQLite não tem tipo booleano: gravamos 1 (sim) ou 0 (não).
@@ -107,6 +123,13 @@ class Place {
     'address': address,
     'city': city,
     'website': website,
+    'whatsapp': whatsapp,
+    'phone': phone,
+    'email': email,
+    'opening_hours': openingHours,
+    'image_asset': imageAsset,
+    'photo': photo,
+    'photo_credit': photoCredit,
     AccessibilityFeature.libras.column: hasLibras ? 1 : 0,
     AccessibilityFeature.texto.column: hasTextService ? 1 : 0,
     AccessibilityFeature.painel.column: hasVisualPanel ? 1 : 0,
@@ -123,6 +146,13 @@ class Place {
     address: map['address'] as String,
     city: map['city'] as String,
     website: map['website'] as String?,
+    whatsapp: map['whatsapp'] as String?,
+    phone: map['phone'] as String?,
+    email: map['email'] as String?,
+    openingHours: map['opening_hours'] as String?,
+    imageAsset: map['image_asset'] as String?,
+    photo: _bytes(map['photo']),
+    photoCredit: map['photo_credit'] as String?,
     hasLibras: map[AccessibilityFeature.libras.column] == 1,
     hasTextService: map[AccessibilityFeature.texto.column] == 1,
     hasVisualPanel: map[AccessibilityFeature.painel.column] == 1,
@@ -131,4 +161,11 @@ class Place {
     updatedAt: DateTime.parse(map['updated_at'] as String),
     ownerName: map['owner_name'] as String?,
   );
+
+  /// O SQLite pode devolver a foto como `Uint8List` ou `List<int>`.
+  static Uint8List? _bytes(Object? value) => switch (value) {
+    Uint8List bytes => bytes,
+    List<int> list => Uint8List.fromList(list),
+    _ => null,
+  };
 }

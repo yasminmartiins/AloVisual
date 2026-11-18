@@ -125,6 +125,70 @@ class AuthService extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------
+  // Perfil
+  // ---------------------------------------------------------------------
+
+  /// Muda nome e e-mail do usuário logado.
+  Future<void> updateProfile({
+    required String name,
+    required String email,
+  }) async {
+    final user = _requireUser();
+    final normalizedEmail = normalizeEmail(email);
+
+    final other = await _database.findUserByEmail(normalizedEmail);
+    if (other != null && other.id != user.id) {
+      throw const AuthException('Este e-mail já está cadastrado.');
+    }
+    try {
+      await _database.updateUserProfile(
+        id: user.id!,
+        name: name.trim(),
+        email: normalizedEmail,
+      );
+    } on DatabaseException {
+      throw const AuthException('Não foi possível salvar. Tente de novo.');
+    }
+    _currentUser = await _database.findUserById(user.id!);
+    notifyListeners();
+  }
+
+  /// Troca a senha, conferindo antes a senha atual.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _requireUser();
+    if (hashPassword(currentPassword, user.salt) != user.passwordHash) {
+      throw const AuthException('A senha atual está incorreta.');
+    }
+    final salt = generateSalt();
+    await _database.updateUserPassword(
+      id: user.id!,
+      passwordHash: hashPassword(newPassword, salt),
+      salt: salt,
+    );
+    _currentUser = await _database.findUserById(user.id!);
+    notifyListeners();
+  }
+
+  /// Exclui a conta (e os locais dela), depois de conferir a senha.
+  Future<void> deleteAccount({required String password}) async {
+    final user = _requireUser();
+    if (hashPassword(password, user.salt) != user.passwordHash) {
+      throw const AuthException('Senha incorreta.');
+    }
+    await _database.deleteUser(user.id!);
+    await logout();
+  }
+
+  AppUser _requireUser() {
+    final user = _currentUser;
+    if (user == null) throw const AuthException('Entre na sua conta de novo.');
+    return user;
+  }
+
+  // ---------------------------------------------------------------------
   // Funções de apoio (estáticas para poderem ser testadas sozinhas)
   // ---------------------------------------------------------------------
 

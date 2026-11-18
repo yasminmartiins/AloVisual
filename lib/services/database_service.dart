@@ -87,6 +87,13 @@ class DatabaseService {
         address          TEXT    NOT NULL,
         city             TEXT    NOT NULL,
         website          TEXT,
+        whatsapp         TEXT,
+        phone            TEXT,
+        email            TEXT,
+        opening_hours    TEXT,
+        image_asset      TEXT,
+        photo            BLOB,
+        photo_credit     TEXT,
         has_libras       INTEGER NOT NULL DEFAULT 0,
         has_text_service INTEGER NOT NULL DEFAULT 0,
         has_visual_panel INTEGER NOT NULL DEFAULT 0,
@@ -148,6 +155,51 @@ class DatabaseService {
       limit: 1,
     );
     return rows.isEmpty ? null : AppUser.fromMap(rows.first);
+  }
+
+  /// Atualiza nome e e-mail. Lança [DatabaseException] se o e-mail já
+  /// pertencer a outra conta.
+  Future<void> updateUserProfile({
+    required int id,
+    required String name,
+    required String email,
+  }) async {
+    final db = await database;
+    await db.update(
+      'users',
+      {'name': name, 'email': email},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updateUserPassword({
+    required int id,
+    required String passwordHash,
+    required String salt,
+  }) async {
+    final db = await database;
+    await db.update(
+      'users',
+      {'password_hash': passwordHash, 'salt': salt},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// Exclui a conta. Os locais dela somem junto (ON DELETE CASCADE).
+  Future<void> deleteUser(int id) async {
+    final db = await database;
+    await db.delete('users', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> countPlacesByUser(int userId) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS total FROM places WHERE user_id = ?',
+      [userId],
+    );
+    return rows.first['total'] as int;
   }
 
   // ---------------------------------------------------------------------

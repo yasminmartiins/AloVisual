@@ -6,7 +6,7 @@ void main() {
   testWidgets('formulário vazio mostra todos os erros de validação', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -26,7 +26,7 @@ void main() {
   });
 
   testWidgets('texto curto demais também é recusado', (tester) async {
-    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 

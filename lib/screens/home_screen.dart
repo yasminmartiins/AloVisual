@@ -125,6 +125,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (result == 'excluido') _showMessage('Local excluído.');
   }
 
+  /// Abre o perfil; na volta, atualiza nome e lista (a conta pode ter mudado).
+  Future<void> _openProfile() async {
+    await Navigator.of(context).pushNamed(AppRoutes.profile);
+    if (!mounted || !_auth.isLoggedIn) return;
+    setState(() {});
+    _refreshAll();
+  }
+
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -186,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onlyMine: _onlyMine,
               onOnlyMine: _setOnlyMine,
               onLogout: _confirmLogout,
+              onProfile: _openProfile,
             ),
           ),
           Expanded(
@@ -255,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 stats: _stats,
                 searchController: _searchController,
                 onSearch: (_) => _loadPlaces(),
-                onLogout: _confirmLogout,
+                onProfile: _openProfile,
               ),
             ),
             SliverToBoxAdapter(
@@ -378,7 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         gridDelegate:
                             const SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: 400,
-                              mainAxisExtent: 232,
+                              mainAxisExtent: 318,
                               crossAxisSpacing: 18,
                               mainAxisSpacing: 18,
                             ),
@@ -546,6 +555,7 @@ class _Sidebar extends StatelessWidget {
     required this.onlyMine,
     required this.onOnlyMine,
     required this.onLogout,
+    required this.onProfile,
   });
 
   final TextEditingController searchController;
@@ -559,6 +569,7 @@ class _Sidebar extends StatelessWidget {
   final bool onlyMine;
   final ValueChanged<bool> onOnlyMine;
   final VoidCallback onLogout;
+  final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -637,7 +648,7 @@ class _Sidebar extends StatelessWidget {
               ],
             ),
           ),
-          _UserCard(onLogout: onLogout),
+          _UserCard(onLogout: onLogout, onProfile: onProfile),
         ],
       ),
     );
@@ -724,9 +735,10 @@ class _FeatureFilterTile extends StatelessWidget {
 }
 
 class _UserCard extends StatelessWidget {
-  const _UserCard({required this.onLogout});
+  const _UserCard({required this.onLogout, required this.onProfile});
 
   final VoidCallback onLogout;
+  final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -757,22 +769,36 @@ class _UserCard extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user?.name ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  user?.email ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
-                ),
-              ],
+            child: InkWell(
+              onTap: onProfile,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user?.name ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    user?.email ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const Text(
+                    'Ver perfil',
+                    style: TextStyle(
+                      color: AppColors.indigo,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           IconButton(
@@ -793,14 +819,14 @@ class _NarrowHeader extends StatelessWidget {
     required this.stats,
     required this.searchController,
     required this.onSearch,
-    required this.onLogout,
+    required this.onProfile,
   });
 
   final String? name;
   final PlaceStats stats;
   final TextEditingController searchController;
   final ValueChanged<String> onSearch;
-  final VoidCallback onLogout;
+  final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -831,10 +857,27 @@ class _NarrowHeader extends StatelessWidget {
                   children: [
                     const AppLogo(size: 34, light: true),
                     const Spacer(),
-                    IconButton(
-                      tooltip: 'Sair',
-                      onPressed: onLogout,
-                      icon: const Icon(Icons.logout, color: Colors.white),
+                    Semantics(
+                      button: true,
+                      label: 'Meu perfil',
+                      child: InkWell(
+                        onTap: onProfile,
+                        customBorder: const CircleBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: CircleAvatar(
+                            radius: 19,
+                            backgroundColor: AppColors.amber,
+                            foregroundColor: AppColors.indigoDark,
+                            child: Text(
+                              _initials(name ?? ''),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -985,3 +1028,12 @@ class _EmptyState extends StatelessWidget {
     );
   }
 }
+
+/// Iniciais do nome (até duas letras), para o avatar.
+String _initials(String name) => name
+    .trim()
+    .split(RegExp(r's+'))
+    .where((p) => p.isNotEmpty)
+    .take(2)
+    .map((p) => p[0].toUpperCase())
+    .join();

@@ -1,46 +1,61 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AlôVisual - locais com atendimento acessível para pessoas surdas">
+  <meta name="theme-color" content="#4338CA">
 
-  <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="alo_visual">
+  <meta name="apple-mobile-web-app-title" content="AlôVisual">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>alo_visual</title>
+  <title>AlôVisual</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* O botão flutuante padrão do VLibras fica escondido: o app abre o
+       avatar pelo botão "Ver em Libras". */
+    #vlibras-access-wrapper { display: none !important; }
+  </style>
 </head>
 <body>
   <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
+    VLibras: tradutor oficial de português para Libras do Governo Federal
+    (https://www.gov.br/governodigital/pt-br/vlibras). Mostra um avatar 3D
+    fazendo os sinais. Precisa de internet.
   -->
+  <script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
+  <script>
+    try { new window.VLibras.Widget('https://vlibras.gov.br/app'); } catch (e) {}
+
+    // Ponte usada pelo Flutter (lib/services/libras_avatar_web.dart).
+    window.aloVisualLibras = {
+      available: function () {
+        return !!(window.VLibras && window.VLibrasWidget && window.VLibrasWidget.open);
+      },
+      // Abre o avatar, espera ele carregar e manda o texto para traduzir.
+      play: async function (text) {
+        if (!this.available()) return false;
+        window.VLibrasWidget.open();
+        const ready = () => window.plugin && window.plugin.translate &&
+          window.vlibras && window.vlibras.isLoaded;
+        for (let i = 0; i < 60 && !ready(); i++) {
+          await new Promise(function (r) { setTimeout(r, 500); });
+        }
+        if (!ready()) return false;
+        if (window.vlibras.setOpen) window.vlibras.setOpen(true);
+        await window.plugin.translate(text);
+        return true;
+      }
+    };
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import 'package:alo_visual/screens/home_screen.dart';
 import 'package:alo_visual/screens/login_screen.dart';
 import 'package:alo_visual/screens/place_detail_screen.dart';
 import 'package:alo_visual/screens/place_form_screen.dart';
+import 'package:alo_visual/screens/profile_screen.dart';
 import 'package:alo_visual/services/auth_service.dart';
 import 'package:alo_visual/services/database_service.dart';
 import 'package:alo_visual/theme/app_theme.dart';
@@ -132,12 +133,23 @@ void main() {
     testWidgets('detalhes – $name', (tester) async {
       await login(tester);
       await show(tester, size, const PlaceDetailScreen(placeId: 5));
-      expect(find.text('Ver em Libras'), findsOneWidget);
-      await tester.tap(find.text('Ver em Libras'));
+      expect(find.text('WhatsApp'), findsWidgets);
+      expect(find.text('Como chegar'), findsOneWidget);
+      await saveImage('detalhes_$name');
+
+      // Troca para as palavras-chave.
+      await tester.ensureVisible(find.byIcon(Icons.view_agenda_outlined).first);
+      await tester.tap(find.byIcon(Icons.view_agenda_outlined).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('LIBRAS · GLOSA'), findsOneWidget);
-      await saveImage('detalhes_$name');
+      expect(find.text('PALAVRAS-CHAVE'), findsOneWidget);
+    });
+
+    testWidgets('perfil – $name', (tester) async {
+      await login(tester);
+      await show(tester, size, const ProfileScreen());
+      expect(find.text('Trocar senha'), findsWidgets);
+      await saveImage('perfil_$name');
     });
 
     testWidgets('formulário – $name', (tester) async {

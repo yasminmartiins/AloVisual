@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/services.dart';
 
 import '../models/accessibility_feature.dart';
 import '../models/place.dart';
@@ -8,10 +8,13 @@ import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../utils/links.dart';
 import '../utils/responsive.dart';
 import '../widgets/libras_description.dart';
+import '../widgets/place_image.dart';
 
-/// Detalhes de um local, com o botão "Ver em Libras".
+/// Detalhes de um local: foto, ações rápidas (WhatsApp, rota, site,
+/// e-mail), "Ver em Libras", horário, contatos e recursos.
 /// Quem cadastrou o local vê também os botões Editar e Excluir.
 class PlaceDetailScreen extends StatefulWidget {
   const PlaceDetailScreen({super.key, required this.placeId});
@@ -85,6 +88,25 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
     Navigator.of(context).pop('excluido');
   }
 
+  Future<void> _copyInfo(Place place) async {
+    final text = [
+      place.name,
+      '${place.address} - ${place.city}',
+      if (place.openingHours != null) 'Horário: ${place.openingHours}',
+      if (place.whatsapp != null)
+        'WhatsApp: ${Links.formatPhone(place.whatsapp!)}',
+      if (place.website != null) place.website!,
+      'Recursos: ${place.features.map((f) => f.label).join(', ')}',
+    ].join('\n');
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Informações copiadas. É só colar onde quiser.'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Place?>(
@@ -103,28 +125,42 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
           );
         }
         final isMine = place.isOwnedBy(AuthService.instance.currentUser?.id);
+        final compact = context.isCompact;
 
         return Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                _Header(
-                  place: place,
-                  isMine: isMine,
-                  onEdit: () => _edit(place),
-                  onDelete: () => _delete(place),
-                ),
-                Center(
+          body: CustomScrollView(
+            slivers: [
+              _HeroHeader(
+                place: place,
+                isMine: isMine,
+                onEdit: () => _edit(place),
+                onDelete: () => _delete(place),
+                onCopy: () => _copyInfo(place),
+              ),
+              SliverToBoxAdapter(
+                child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1200),
                     child: Padding(
-                      padding: EdgeInsets.all(context.isCompact ? 16 : 32),
-                      child: _Body(place: place, isMine: isMine),
+                      padding: EdgeInsets.fromLTRB(
+                        compact ? 16 : 32,
+                        20,
+                        compact ? 16 : 32,
+                        40,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _QuickActions(place: place),
+                          const SizedBox(height: 20),
+                          _Body(place: place, isMine: isMine),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -132,204 +168,276 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   }
 }
 
-/// Cabeçalho na cor da categoria: voltar, ações do dono, nome, endereço
-/// e botão do site oficial.
-class _Header extends StatelessWidget {
-  const _Header({
+/// Cabeçalho com a foto do local. Ao rolar, encolhe e vira uma barra.
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader({
     required this.place,
     required this.isMine,
     required this.onEdit,
     required this.onDelete,
+    required this.onCopy,
   });
 
   final Place place;
   final bool isMine;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-
-  Future<void> _openWebsite(BuildContext context) async {
-    var url = place.website!.trim();
-    if (!url.startsWith('http')) url = 'https://$url';
-    final ok = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir o site.')),
-      );
-    }
-  }
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = place.category.color;
     final compact = context.isCompact;
-    final whiteButton = OutlinedButton.styleFrom(
-      foregroundColor: Colors.white,
-      side: const BorderSide(color: Colors.white54, width: 1.5),
-    );
+    final theme = Theme.of(context);
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(color, Colors.black, 0.35)!, color],
+    Widget roundButton(IconData icon, String tooltip, VoidCallback onTap) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: IconButton.filled(
+            tooltip: tooltip,
+            onPressed: onTap,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.black.withValues(alpha: 0.35),
+              foregroundColor: Colors.white,
+            ),
+            icon: Icon(icon),
+          ),
+        );
+
+    return SliverAppBar(
+      pinned: true,
+      expandedHeight: compact ? 300 : 400,
+      backgroundColor: Color.lerp(place.category.color, Colors.black, 0.3),
+      foregroundColor: Colors.white,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Center(
+          child: IconButton.filled(
+            tooltip: 'Voltar',
+            onPressed: () => Navigator.of(context).maybePop(),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.black.withValues(alpha: 0.35),
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.arrow_back),
+          ),
         ),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 8 : 24,
-                8,
-                compact ? 16 : 32,
-                32,
+      actions: [
+        roundButton(Icons.content_copy, 'Copiar informações', onCopy),
+        if (isMine) ...[
+          roundButton(Icons.edit_outlined, 'Editar', onEdit),
+          roundButton(Icons.delete_outline, 'Excluir', onDelete),
+        ],
+        const SizedBox(width: 8),
+      ],
+      flexibleSpace: FlexibleSpaceBar(
+        collapseMode: CollapseMode.parallax,
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            PlaceImage(place: place, iconSize: 72),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x66000000),
+                    Colors.transparent,
+                    Color(0xCC000000),
+                  ],
+                  stops: [0, 0.35, 1],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Voltar',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      ),
-                      const Spacer(),
-                      if (isMine && compact) ...[
-                        IconButton(
-                          tooltip: 'Editar',
-                          onPressed: onEdit,
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            color: Colors.white,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Excluir',
-                          onPressed: onDelete,
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                      if (isMine && !compact) ...[
-                        OutlinedButton.icon(
-                          style: whiteButton,
-                          onPressed: onEdit,
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Editar'),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          style: whiteButton,
-                          onPressed: onDelete,
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('Excluir'),
-                        ),
-                      ],
-                    ],
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              // Largura do conteúdo (1200) para alinhar com o corpo da página.
+              child: SizedBox(
+                width: 1200,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 20 : 40,
+                    0,
+                    compact ? 20 : 40,
+                    24,
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(left: compact ? 8 : 16, top: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                place.category.icon,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                place.category.label.toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.2,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          place.name,
-                          style:
-                              (compact
-                                      ? theme.textTheme.headlineSmall
-                                      : theme.textTheme.headlineLarge)
-                                  ?.copyWith(color: Colors.white),
+                        decoration: BoxDecoration(
+                          color: place.category.color,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Padding(
-                              padding: EdgeInsets.only(top: 2),
-                              child: Icon(
-                                Icons.place_outlined,
-                                color: Colors.white70,
-                                size: 20,
-                              ),
+                            Icon(
+                              place.category.icon,
+                              size: 16,
+                              color: Colors.white,
                             ),
                             const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${place.address}\n${place.city}',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 16,
-                                  height: 1.4,
-                                ),
+                            Text(
+                              place.category.label.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                                fontSize: 12,
                               ),
                             ),
                           ],
                         ),
-                        if (place.website != null &&
-                            place.website!.isNotEmpty) ...[
-                          const SizedBox(height: 18),
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: AppColors.ink,
-                              minimumSize: const Size(0, 46),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        place.name,
+                        style:
+                            (compact
+                                    ? theme.textTheme.headlineSmall
+                                    : theme.textTheme.headlineLarge)
+                                ?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.place_outlined,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              place.city,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                              ),
                             ),
-                            onPressed: () => _openWebsite(context),
-                            icon: const Icon(Icons.open_in_new, size: 18),
-                            label: const Text('Site oficial'),
                           ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botões grandes para agir na hora: WhatsApp, rota, site e e-mail.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.place});
+
+  final Place place;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = <Widget>[
+      if (place.whatsapp != null)
+        _ActionButton(
+          icon: Icons.chat,
+          label: 'WhatsApp',
+          color: const Color(0xFF128C7E),
+          primary: true,
+          onTap: () => Links.open(
+            context,
+            Links.whatsapp(
+              place.whatsapp!,
+              message: Links.whatsappMessage(place),
             ),
           ),
         ),
+      _ActionButton(
+        icon: Icons.directions_outlined,
+        label: 'Como chegar',
+        color: AppColors.indigo,
+        primary: place.whatsapp == null,
+        onTap: () => Links.open(context, Links.map(place)),
       ),
+      if (place.website != null)
+        _ActionButton(
+          icon: Icons.language,
+          label: 'Site oficial',
+          color: AppColors.indigo,
+          onTap: () => Links.open(context, Links.website(place.website!)),
+        ),
+      if (place.email != null)
+        _ActionButton(
+          icon: Icons.mail_outline,
+          label: 'E-mail',
+          color: AppColors.indigo,
+          onTap: () => Links.open(
+            context,
+            Links.email(place.email!, subject: 'Atendimento - AlôVisual'),
+          ),
+        ),
+    ];
+
+    if (context.isCompact) {
+      // No celular: botões em grade de 2 colunas.
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final width = (constraints.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final a in actions) SizedBox(width: width, child: a),
+            ],
+          );
+        },
+      );
+    }
+    return Wrap(spacing: 12, runSpacing: 12, children: actions);
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = primary
+        ? FilledButton.styleFrom(
+            backgroundColor: color,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+          )
+        : FilledButton.styleFrom(
+            backgroundColor: color.withValues(alpha: 0.10),
+            foregroundColor: color,
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+          );
+    return FilledButton.icon(
+      style: style,
+      onPressed: onTap,
+      icon: Icon(icon),
+      label: Text(label),
     );
   }
 }
@@ -347,6 +455,52 @@ class _Body extends StatelessWidget {
       icon: Icons.record_voice_over_outlined,
       child: LibrasDescription(text: place.description),
     );
+    final info = _Section(
+      title: 'Informações',
+      icon: Icons.info_outline,
+      child: Column(
+        children: [
+          _InfoRow(
+            icon: Icons.place_outlined,
+            label: 'Endereço',
+            value: '${place.address}\n${place.city}',
+          ),
+          if (place.openingHours != null)
+            _InfoRow(
+              icon: Icons.schedule,
+              label: 'Horário',
+              value: place.openingHours!,
+            ),
+          if (place.whatsapp != null)
+            _InfoRow(
+              icon: Icons.chat_outlined,
+              label: 'WhatsApp',
+              value: Links.formatPhone(place.whatsapp!),
+              copyable: true,
+            ),
+          if (place.phone != null)
+            _InfoRow(
+              icon: Icons.call_outlined,
+              label: 'Telefone',
+              value: Links.formatPhone(place.phone!),
+              copyable: true,
+            ),
+          if (place.email != null)
+            _InfoRow(
+              icon: Icons.mail_outline,
+              label: 'E-mail',
+              value: place.email!,
+              copyable: true,
+            ),
+          if (place.website != null)
+            _InfoRow(
+              icon: Icons.language,
+              label: 'Site',
+              value: place.website!.replaceFirst(RegExp(r'^https?://'), ''),
+            ),
+        ],
+      ),
+    );
     final features = _Section(
       title: 'Recursos de acessibilidade',
       icon: Icons.accessibility_new,
@@ -357,9 +511,9 @@ class _Body extends StatelessWidget {
         ],
       ),
     );
-    final info = _Section(
+    final about = _Section(
       title: 'Sobre o cadastro',
-      icon: Icons.info_outline,
+      icon: Icons.verified_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -371,23 +525,33 @@ class _Body extends StatelessWidget {
           ),
           if (place.updatedAt.isAfter(place.createdAt))
             Text('Atualizado em ${formatDate(place.updatedAt)}.'),
+          if (place.photoCredit != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Foto: ${place.photoCredit}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+            ),
+          ],
           const SizedBox(height: 8),
           const Text(
-            'As informações podem mudar. Na dúvida, confirme no site oficial antes de ir.',
+            'Horários e contatos podem mudar. Na dúvida, confirme no site '
+            'oficial antes de ir.',
             style: TextStyle(color: AppColors.muted, fontSize: 13),
           ),
         ],
       ),
     );
 
-    if (context.screenSize == ScreenSize.compact) {
+    if (context.isCompact) {
       return Column(
         children: [
           service,
           const SizedBox(height: 16),
+          info,
+          const SizedBox(height: 16),
           features,
           const SizedBox(height: 16),
-          info,
+          about,
         ],
       );
     }
@@ -395,11 +559,16 @@ class _Body extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(flex: 7, child: service),
+        Expanded(
+          flex: 7,
+          child: Column(
+            children: [service, const SizedBox(height: 24), features],
+          ),
+        ),
         const SizedBox(width: 24),
         Expanded(
           flex: 5,
-          child: Column(children: [features, const SizedBox(height: 24), info]),
+          child: Column(children: [info, const SizedBox(height: 24), about]),
         ),
       ],
     );
@@ -441,6 +610,71 @@ class _Section extends StatelessWidget {
             child,
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.copyable = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool copyable;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: AppColors.indigo),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+                SelectableText(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (copyable)
+            IconButton(
+              tooltip: 'Copiar',
+              icon: const Icon(Icons.content_copy, size: 18),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: value));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text('$label copiado.')));
+              },
+            ),
+        ],
       ),
     );
   }

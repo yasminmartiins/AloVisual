@@ -5,6 +5,7 @@ import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/place_detail_screen.dart';
 import '../screens/place_form_screen.dart';
+import '../screens/profile_screen.dart';
 import '../screens/register_screen.dart';
 import '../services/auth_service.dart';
 
@@ -21,9 +22,10 @@ class AppRoutes {
   static const home = '/home';
   static const placeForm = '/local/formulario';
   static const placeDetail = '/local/detalhes';
+  static const profile = '/perfil';
 
   /// Telas que só podem ser abertas por usuários autenticados.
-  static const _protected = {home, placeForm, placeDetail};
+  static const _protected = {home, placeForm, placeDetail, profile};
 
   /// Telas que não fazem sentido para quem já está logado.
   static const _guestOnly = {login, register};
@@ -44,6 +46,7 @@ class AppRoutes {
     final Widget page = switch (name) {
       login => const LoginScreen(),
       register => const RegisterScreen(),
+      profile => const ProfileScreen(),
       placeForm => PlaceFormScreen(place: args is Place ? args : null),
       placeDetail when args is int => PlaceDetailScreen(placeId: args),
       // Detalhes sem id (ex.: endereço digitado à mão) volta para a home.
@@ -57,5 +60,12 @@ class AppRoutes {
     );
   }
 
-  static const _known = {login, register, home, placeForm, placeDetail};
+  static const _known = {
+    login,
+    register,
+    home,
+    placeForm,
+    placeDetail,
+    profile,
+  };
 }

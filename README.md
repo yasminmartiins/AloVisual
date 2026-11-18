@@ -12,16 +12,17 @@ Projeto Final (P2) da disciplina de desenvolvimento multiplataforma.
 
 Muitas pessoas surdas têm a **Libras como primeira língua** e o português escrito como segunda. Textos longos e cheios de conectivos cansam e dificultam a leitura rápida. Além disso, é difícil saber antes de sair de casa se um lugar atende em Libras, se dá para falar por mensagem (sem precisar ligar) ou se a chamada é por painel visual.
 
-O AlôVisual reúne essas informações e oferece o botão **"Ver em Libras"**, que reescreve a explicação do atendimento na estrutura visual da **Glosa**, a forma escrita usada para representar a sintaxe da Libras.
+O AlôVisual reúne essas informações e oferece o botão **"Ver em Libras"**: um **avatar 3D faz os sinais** da explicação do atendimento, usando o **VLibras**, tradutor oficial do Governo Federal.
 
 ## Funcionalidades
 
-**Autenticação**
+**Autenticação e perfil**
 - Cadastro de usuário (nome, e-mail, senha e confirmação de senha)
 - Login e logout (com confirmação)
 - Sessão lembrada: ao reabrir o app, o usuário continua logado
 - Telas protegidas: sem login, qualquer rota interna leva ao login, até digitando o endereço no navegador
 - Tratamento de erros: campos vazios, e-mail inválido, senha curta, senhas diferentes, e-mail já cadastrado, e-mail ou senha incorretos
+- **Perfil:** editar nome e e-mail, trocar a senha (pedindo a atual), sair e excluir a conta (pedindo a senha; os locais da pessoa são apagados junto)
 
 **Tela inicial**
 - Painel com o total de locais, de cidades e de locais por recurso (contado no próprio SQL)
@@ -32,15 +33,22 @@ O AlôVisual reúne essas informações e oferece o botão **"Ver em Libras"**, 
 - **Filtros rápidos** combináveis, filtro por **cidade**, "Meus locais" e busca por nome, endereço ou cidade
 
 **CRUD de locais** (somente após o login)
-- **Criar:** formulário em três etapas (dados do local, recursos e descrição do atendimento)
+- **Criar:** formulário em quatro etapas: foto e dados do local; contatos e horário; recursos; descrição do atendimento
 - **Ler:** lista/grade na tela inicial e tela de detalhes
 - **Atualizar** e **Excluir** (com confirmação): só para quem cadastrou o local. O banco também recusa alterações de outro usuário.
-- Link para o **site oficial** do local
+- **Foto** do local (as que vêm no app são do Wikimedia Commons; o usuário pode enviar a sua)
 
-**Botão "Ver em Libras"**
-- Nos detalhes, alterna entre o texto em português e um quadro de **alto contraste** (fundo escuro, palavras-chave em amarelo, letras grandes e ícones).
-- Funciona **sem internet e sem vídeos**: a conversão é feita por regras no próprio app.
-- No formulário, a **prévia** mostra o resultado enquanto se digita (ao lado do formulário no notebook; em uma janela no celular).
+**Página do local**
+- Foto grande no topo, categoria, nome e cidade
+- Botões de ação: **WhatsApp** (abre a conversa com uma mensagem pronta avisando que a pessoa é surda e prefere texto), **Como chegar** (Google Maps), **Site oficial** e **E-mail**
+- Endereço, horário de funcionamento, WhatsApp, telefone e e-mail, com botão de copiar
+- "Copiar informações" para mandar o local para alguém
+
+**Botão "Ver em Libras"** (três modos)
+- **Português:** o texto original.
+- **Ver em Libras:** abre o avatar do **VLibras** (Ícaro, Hosana ou Guga), que faz os sinais do texto no canto da tela. Clicando de novo, volta para o português. Precisa de internet e funciona na versão web.
+- **Palavras-chave:** quadro de **alto contraste** com a estrutura da Glosa (palavras-chave em amarelo, letras grandes e ícones). Funciona **sem internet**, porque a conversão é feita por regras no próprio app (`GlosaService`).
+- No formulário: "Testar no avatar" e prévia das palavras-chave enquanto se digita.
 
 | Texto original | Ver em Libras |
 | --- | --- |
@@ -58,9 +66,9 @@ O AlôVisual reúne essas informações e oferece o botão **"Ver em Libras"**, 
 
 Imagens de todas as telas nos três tamanhos ficam em [`docs/telas/`](docs/telas/).
 
-| Login (notebook) | Detalhes com "Ver em Libras" (tablet) |
+| Página do local (notebook) | Perfil (notebook) |
 | --- | --- |
-| ![Login](docs/telas/login_notebook.png) | ![Detalhes](docs/telas/detalhes_tablet.png) |
+| ![Detalhes](docs/telas/detalhes_notebook.png) | ![Perfil](docs/telas/perfil_notebook.png) |
 
 ## Tecnologias utilizadas
 
@@ -73,7 +81,9 @@ Imagens de todas as telas nos três tamanhos ficam em [`docs/telas/`](docs/telas
 | `crypto` | Hash SHA-256 das senhas |
 | `shared_preferences` | Sessão do usuário logado |
 | `flutter_svg` | Logo e ilustrações em SVG |
-| `url_launcher` | Abrir o site oficial do local |
+| `url_launcher` | Abrir WhatsApp, mapa, e-mail e site |
+| `image_picker` | Escolher a foto do local |
+| VLibras (gov.br) | Avatar 3D que traduz português para Libras (carregado em `web/index.html`) |
 | `flutter_test` + `sqflite_common_ffi` | Testes automatizados |
 
 ## Como executar
@@ -148,6 +158,10 @@ Todo o SQL fica em `lib/services/database_service.dart`.
 | name, address, city | TEXT | |
 | website | TEXT | opcional |
 | category | TEXT | nome do enum `PlaceCategory` |
+| whatsapp, phone, email, opening_hours | TEXT | contatos e horário (opcionais) |
+| image_asset | TEXT | foto que vem com o app (caminho em `assets/images/places/`) |
+| photo | BLOB | foto enviada pelo usuário (bytes da imagem) |
+| photo_credit | TEXT | autor e licença da foto |
 | has_libras, has_text_service, has_visual_panel | INTEGER | 0 ou 1 (SQLite não tem booleano) |
 | description | TEXT | texto convertido pelo "Ver em Libras" |
 | created_at, updated_at | TEXT | datas ISO 8601 |
@@ -169,6 +183,16 @@ O banco já vem com **8 locais reais** (`lib/data/real_places.dart`), pesquisado
 | CAIXA – Agência Sé | São Paulo - SP | [Libras na CAIXA](https://www.caixa.gov.br/atendimento/libras/Paginas/default.aspx), [WhatsApp CAIXA](https://www.caixa.gov.br/atendimento/canais-digitais/whatsapp/Paginas/default.aspx), [notícia](https://abcdoabc.com.br/caixa-atendimento-libras-canais-fisicos/) |
 | il Sordo Gelateria – Treze de Julho | Aracaju - SE | [site oficial](https://ilsordo.com), [Agência Sebrae](https://agenciasebrae.com.br/cultura-empreendedora/inclusao-para-todos-empreendedor-surdo-cria-franquia-de-gelatos-e-fatura-r-16-milhao-por-ano) |
 
+**Fotos** (Wikimedia Commons, licenças livres; o crédito aparece na página de cada local):
+
+| Local | Autor | Licença |
+| --- | --- | --- |
+| Museu do Amanhã | Mariordo (Mario Roberto Durán Ortiz) | [CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Museu_do_Amanha_05_2016_Rio_2085.jpg) |
+| Poupatempo Sé (interior, 2005) | Wagner Tamanaha | [CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:Lustres_no_Poupatempo_(2250195061).jpg) |
+| InCor | Maxpana3 | [CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Instituto_corazon_Hospital_Clinicas_SaoPaulo.jpg) |
+
+Os outros locais aparecem com a arte da categoria. Contatos e horários vêm das páginas oficiais; o WhatsApp do Poupatempo e o 0800 da CAIXA são canais gerais, não da unidade.
+
 ## Estrutura do projeto
 
 ```
@@ -181,19 +205,25 @@ lib/
 ├── services/
 │   ├── auth_service.dart          # cadastro, login, logout, sessão, hash
 │   ├── database_service.dart      # tabelas, CRUD, filtros e totais (SQLite)
-│   └── glosa_service.dart         # conversão português → Glosa
-├── screens/                       # login, cadastro, início, formulário, detalhes
+│   ├── glosa_service.dart         # palavras-chave (português → Glosa)
+│   └── libras_avatar_service.dart # avatar VLibras (web) com versão "stub" fora da web
+├── screens/                       # login, cadastro, início, formulário, detalhes, perfil
 ├── widgets/                       # logo, card, selos, quadro de Libras, layout do login...
 ├── theme/app_theme.dart           # cores, fonte e estilos
-└── utils/                         # validações, datas e tamanhos de tela
+└── utils/                         # validações, links (WhatsApp, mapa), datas, tamanhos de tela
 assets/
 ├── fonts/                         # Atkinson Hyperlegible (OFL)
+├── images/places/                 # fotos dos locais (Wikimedia Commons)
 └── svg/                           # logo, ondas e ilustração de lista vazia
 test/                              # testes do banco, autenticação, Glosa, formulário e layout
 docs/                              # guia de estudo e imagens das telas
 ```
 
-## Como funciona a conversão para Glosa
+## Como funciona o avatar (VLibras)
+
+O [VLibras](https://www.gov.br/governodigital/pt-br/vlibras) é a suíte oficial e gratuita do Governo Federal que traduz português para Libras com um avatar 3D. O script dele é carregado em `web/index.html`, junto com uma pequena "ponte" em JavaScript (`window.aloVisualLibras`). No Dart, `LibrasAvatarService` chama essa ponte por `dart:js_interop`. A escolha entre a versão web e a versão sem avatar é feita por *import condicional*, então o mesmo código compila no Android.
+
+## Como funciona a conversão para Glosa (palavras-chave)
 
 `lib/services/glosa_service.dart` aplica regras simples, trecho por trecho:
 

@@ -41,6 +41,25 @@ class Validators {
     return null;
   }
 
+  /// Telefone/WhatsApp opcional: se preenchido, precisa ter DDD + número
+  /// (10 ou 11 dígitos; o 55 do Brasil é aceito na frente).
+  static String? optionalPhone(String? value) {
+    if (_isEmpty(value)) return null;
+    final digits = onlyDigits(value!);
+    final local = digits.startsWith('55') && digits.length > 11
+        ? digits.substring(2)
+        : digits;
+    if (local.length < 10 || local.length > 11) {
+      return 'Digite com DDD, como (11) 91234-5678.';
+    }
+    return null;
+  }
+
+  static String? optionalEmail(String? value) =>
+      _isEmpty(value) ? null : email(value);
+
+  static String onlyDigits(String value) => value.replaceAll(RegExp(r'\D'), '');
+
   /// Campo obrigatório com tamanho mínimo.
   /// [field] vai no meio da frase: "Preencha [field]." (ex.: "o endereço").
   static String? minLength(String? value, int min, {required String field}) {

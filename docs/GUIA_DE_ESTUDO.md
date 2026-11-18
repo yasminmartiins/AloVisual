@@ -93,3 +93,18 @@ flutter run -d chrome  # roda no navegador
 flutter test           # roda os testes
 flutter analyze        # procura erros e avisos no código
 ```
+
+## Onde ficam as partes novas
+
+- **Avatar de Libras (VLibras):** `web/index.html` carrega o VLibras e cria `window.aloVisualLibras`. O Dart chama essa ponte em `lib/services/libras_avatar_web.dart`. Fora da web, `libras_avatar_stub.dart` responde "não disponível" e a tela oferece as palavras-chave.
+- **Os três modos do "Ver em Libras":** `lib/widgets/libras_description.dart` (`_Mode.portugues`, `_Mode.libras`, `_Mode.palavras`).
+- **Botões de WhatsApp, mapa e e-mail:** `lib/utils/links.dart` monta os links (`wa.me`, Google Maps, `mailto:`); a página do local usa em `_QuickActions`.
+- **Foto do local:** `image_picker` no formulário (`_pickPhoto`) guarda os bytes na coluna `photo` (BLOB). `lib/widgets/place_image.dart` mostra a foto ou a arte da categoria.
+- **Perfil:** `lib/screens/profile_screen.dart` usa `AuthService.updateProfile`, `changePassword` e `deleteAccount`.
+
+## Pedido: "acrescente um campo ao perfil" (ex.: telefone do usuário)
+
+1. Coluna nova em `users` (`database_service.dart`, no `CREATE TABLE` e no `onUpgrade`).
+2. Campo em `AppUser` (`toMap`/`fromMap`).
+3. Parâmetro em `updateUserProfile` e em `AuthService.updateProfile`.
+4. Mais um `TextFormField` em `_PersonalForm` (`profile_screen.dart`).
