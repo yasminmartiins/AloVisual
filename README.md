@@ -1,8 +1,8 @@
 # AlôVisual
 
-**Atendimento que se vê.** Aplicativo em Flutter para encontrar estabelecimentos com atendimento acessível para pessoas surdas, como hospitais, bancos, museus e serviços públicos. A própria comunidade também pode cadastrar esses locais.
+**Atendimento que se vê.** Aplicativo em Flutter para encontrar locais (hospitais, bancos, museus, serviços públicos) com atendimento acessível para pessoas surdas, e para a comunidade cadastrar esses locais.
 
-Projeto Final (P2) da disciplina de desenvolvimento multiplataforma.
+Projeto Final (P2) de desenvolvimento multiplataforma.
 
 | Celular | Notebook |
 | --- | --- |
@@ -10,163 +10,66 @@ Projeto Final (P2) da disciplina de desenvolvimento multiplataforma.
 
 ## O problema
 
-Muitas pessoas surdas têm a **Libras como primeira língua** e o português escrito como segunda. Textos longos e cheios de conectivos cansam e dificultam a leitura rápida. Além disso, é difícil saber antes de sair de casa se um lugar atende em Libras, se dá para falar por mensagem (sem precisar ligar) ou se a chamada é por painel visual.
-
-O AlôVisual reúne essas informações e oferece o botão **"Ver em Libras"**: um **avatar 3D faz os sinais** da explicação do atendimento, usando o **VLibras**, tradutor oficial do Governo Federal.
+Muitas pessoas surdas têm a Libras como primeira língua e o português escrito como segunda. Antes de sair de casa, é difícil saber se um lugar atende em Libras, se dá para falar por mensagem (sem ligar) ou se a chamada é por painel. O AlôVisual reúne essas informações e tem o botão **"Ver em Libras"**: um avatar 3D (VLibras, do Governo Federal) faz os sinais do texto de atendimento.
 
 ## Funcionalidades
 
-**Autenticação e perfil**
-- Cadastro de usuário (nome, e-mail, senha e confirmação de senha)
-- Login e logout (com confirmação)
-- Sessão lembrada: ao reabrir o app, o usuário continua logado
-- Telas protegidas: sem login, qualquer rota interna leva ao login, até digitando o endereço no navegador
-- Tratamento de erros: campos vazios, e-mail inválido, senha curta, senhas diferentes, e-mail já cadastrado, e-mail ou senha incorretos
-- **Perfil:** editar nome e e-mail, trocar a senha (pedindo a atual), sair e excluir a conta (pedindo a senha; os locais da pessoa são apagados junto)
+- **Autenticação:** cadastro, login, logout, sessão lembrada e telas protegidas (sem login, tudo leva para o login). Mostra erros de campo vazio, e-mail inválido, senha curta, senhas diferentes, e-mail já cadastrado e login inválido.
+- **Perfil:** editar nome e e-mail, trocar a senha, sair e excluir a conta.
+- **CRUD de locais:** criar, ver, editar e excluir (com confirmação). Só quem cadastrou pode editar e excluir.
+- **Tela inicial:** busca, filtros por recurso, por cidade e "Meus locais", e a quantidade de locais por recurso.
+- **Página do local:** foto, botões de **WhatsApp** (com mensagem pronta), **Como chegar** (Google Maps), site e e-mail, além de horário, contatos e recursos.
+- **Ver em Libras**, com três modos:
+  - Português: o texto original.
+  - Ver em Libras: avatar do VLibras (precisa de internet e funciona no navegador).
+  - Palavras-chave: quadro em alto contraste gerado pelo próprio app, sem internet.
+- **Celular e notebook:** as telas se adaptam à largura (`context.isWide`, em `lib/theme/app_theme.dart`).
 
-**Tela inicial**
-- Painel com o total de locais, de cidades e de locais por recurso (contado no próprio SQL)
-- Cards com **selos coloridos** dos recursos de acessibilidade:
-  - **Libras**: intérprete (presencial ou por vídeo) ou equipe que sinaliza
-  - **WhatsApp / Texto**: atendimento por mensagem, sem precisar ligar
-  - **Painel visual**: senha luminosa ou chamada na tela
-- **Filtros rápidos** combináveis, filtro por **cidade**, "Meus locais" e busca por nome, endereço ou cidade
+## Tecnologias
 
-**CRUD de locais** (somente após o login)
-- **Criar:** formulário em quatro etapas: foto e dados do local; contatos e horário; recursos; descrição do atendimento
-- **Ler:** lista/grade na tela inicial e tela de detalhes
-- **Atualizar** e **Excluir** (com confirmação): só para quem cadastrou o local. O banco também recusa alterações de outro usuário.
-- **Foto** do local (as que vêm no app são do Wikimedia Commons; o usuário pode enviar a sua)
-
-**Página do local**
-- Foto grande no topo, categoria, nome e cidade
-- Botões de ação: **WhatsApp** (abre a conversa com uma mensagem pronta avisando que a pessoa é surda e prefere texto), **Como chegar** (Google Maps), **Site oficial** e **E-mail**
-- Endereço, horário de funcionamento, WhatsApp, telefone e e-mail, com botão de copiar
-- "Copiar informações" para mandar o local para alguém
-
-**Botão "Ver em Libras"** (três modos)
-- **Português:** o texto original.
-- **Ver em Libras:** abre o avatar do **VLibras** (Ícaro, Hosana ou Guga), que faz os sinais do texto no canto da tela. Clicando de novo, volta para o português. Precisa de internet e funciona na versão web.
-- **Palavras-chave:** quadro de **alto contraste** com a estrutura da Glosa (palavras-chave em amarelo, letras grandes e ícones). Funciona **sem internet**, porque a conversão é feita por regras no próprio app (`GlosaService`).
-- No formulário: "Testar no avatar" e prévia das palavras-chave enquanto se digita.
-
-| Texto original | Ver em Libras |
+| Tecnologia | Para quê |
 | --- | --- |
-| Para ser atendido nesta unidade, não é necessário ligar; basta enviar uma mensagem no WhatsApp da recepção e aguardar a chamada no painel. | **LOCAL:** UNIDADE ATENDIMENTO<br>**NÃO · LIGAÇÃO:** NÃO PRECISAR<br>**CHAMAR:** WHATSAPP RECEPÇÃO MENSAGEM ENVIAR<br>**ESPERAR:** PAINEL VISUAL OLHAR |
-
-## Design
-
-- **Celular, tablet e notebook:** o layout muda conforme a largura da tela (`lib/utils/responsive.dart`):
-  - **até 599 px (celular):** lista de cards, chips de filtro e botão flutuante
-  - **600 a 1023 px (tablet):** grade de 2 colunas
-  - **a partir de 1024 px (notebook):** barra lateral de filtros, grade de cards, login em tela dividida, detalhes em duas colunas e prévia do "Ver em Libras" ao lado do formulário
-- **Fonte Atkinson Hyperlegible**, criada pelo Braille Institute para facilitar a leitura (licença OFL, em `assets/fonts/`)
-- **Ícones vetoriais** (Material Icons) e **SVG** próprios para o logo e as ilustrações (`assets/svg/`). Não há emojis.
-- **Alto contraste** no quadro de Libras e cores diferentes para cada recurso e categoria
-
-Imagens de todas as telas nos três tamanhos ficam em [`docs/telas/`](docs/telas/).
-
-| Página do local (notebook) | Perfil (notebook) |
-| --- | --- |
-| ![Detalhes](docs/telas/detalhes_notebook.png) | ![Perfil](docs/telas/perfil_notebook.png) |
-
-## Tecnologias utilizadas
-
-| Tecnologia | Uso |
-| --- | --- |
-| Flutter 3 / Dart 3 | Interface e lógica (Android e Web) |
-| Material 3 | Componentes visuais |
-| SQLite (`sqflite`) | Base de dados local |
-| `sqflite_common_ffi_web` | SQLite no navegador (WebAssembly + IndexedDB) |
-| `crypto` | Hash SHA-256 das senhas |
-| `shared_preferences` | Sessão do usuário logado |
-| `flutter_svg` | Logo e ilustrações em SVG |
-| `url_launcher` | Abrir WhatsApp, mapa, e-mail e site |
-| `image_picker` | Escolher a foto do local |
-| VLibras (gov.br) | Avatar 3D que traduz português para Libras (carregado em `web/index.html`) |
-| `flutter_test` + `sqflite_common_ffi` | Testes automatizados |
+| Flutter 3 / Dart 3 | o app (web e Android) |
+| SQLite (`sqflite`, `sqflite_common_ffi_web`) | base de dados (no navegador, via WebAssembly) |
+| `crypto` | hash SHA-256 das senhas |
+| `shared_preferences` | lembrar quem está logado |
+| `flutter_svg`, `image_picker`, `url_launcher` | logo em SVG, escolher foto, abrir WhatsApp/mapa/site |
+| VLibras (gov.br) | avatar de Libras (carregado em `web/index.html`) |
 
 ## Como executar
 
-Pré-requisito: [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x instalado (`flutter doctor` sem erros para a plataforma escolhida).
+Pré-requisito: [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado.
 
 ```bash
-git clone <url-do-repositorio> alovisual
-cd alovisual
 flutter pub get
-```
-
-**No navegador (Chrome):**
-
-```bash
 flutter run -d chrome
 ```
 
-**No Android (emulador aberto ou celular conectado):**
+No Android (emulador aberto): `flutter run`. Testes: `flutter test`.
 
-```bash
-flutter run
-```
-
-**Testes automatizados** (banco, autenticação, Glosa, formulário e o layout das telas em três tamanhos):
-
-```bash
-flutter test
-```
-
-**Gerar de novo as imagens das telas** em `docs/telas/`:
-
-```bash
-flutter test test/screens_layout_test.dart --update-goldens
-```
-
-> Dica: clone o projeto em uma pasta **sem acentos nem espaços** no caminho. No Windows, algumas ferramentas do Dart falham com caminhos como `C:\...\AlôVisual`.
+> Clone o projeto numa pasta **sem acentos** no caminho: no Windows, algumas ferramentas do Dart falham com caminhos como `C:\...\AlôVisual`.
 
 ## Autenticação
 
-A autenticação é **local**, feita sobre a própria base SQLite (`lib/services/auth_service.dart`):
+Fica em `lib/services/auth_service.dart`, usando a própria base SQLite:
 
-1. **Cadastro:** o e-mail é normalizado (minúsculas, sem espaços) e conferido na tabela `users`, onde a coluna é `UNIQUE`. A senha **não é salva**: o app gera um *salt* aleatório de 16 bytes e grava só o hash **SHA-256** de `salt + senha`, repetido 10.000 vezes.
-2. **Login:** busca o usuário pelo e-mail, recalcula o hash com o *salt* dele e compara. A mensagem de erro é a mesma para e-mail inexistente e senha errada, para não revelar quais e-mails existem.
-3. **Sessão:** o id do usuário logado fica no `SharedPreferences`. Ao abrir o app, `restoreSession()` recupera o usuário.
-4. **Logout:** apaga a sessão e volta para o login, limpando a pilha de telas.
-5. **Proteção de telas:** toda rota passa por `AppRoutes.onGenerateRoute` (`lib/routes/app_routes.dart`), que manda para o login quem tenta abrir uma tela interna sem estar autenticado.
+- **Cadastro:** confere se o e-mail já existe e grava o usuário. A senha **não é salva**: o app guarda só o hash SHA-256 de `salt + senha`, em que o *salt* é um texto aleatório diferente para cada usuário.
+- **Login:** recalcula o hash com o salt do usuário e compara com o que está no banco.
+- **Sessão:** o id de quem está logado fica no `SharedPreferences`.
+- **Proteção de telas:** `lib/routes.dart` manda para o login quem não está logado.
 
 ## Base de dados
 
-SQLite, arquivo `alovisual.db`. No Android, ele fica na pasta de bancos do app. No navegador, o SQLite roda em WebAssembly (`web/sqlite3.wasm`) e os dados ficam no IndexedDB.
+SQLite, em `lib/services/database_service.dart`. Tem duas tabelas:
 
-Todo o SQL fica em `lib/services/database_service.dart`.
+- **`users`:** `id`, `name`, `email` (único), `password_hash` e `salt`.
+- **`places`:** `id`, `user_id` (chave estrangeira com `ON DELETE CASCADE`), `name`, `category`, `address`, `city`, contatos e horário (opcionais), foto (`image_asset` ou `photo` BLOB, mais `photo_credit`), os recursos `has_libras`, `has_text_service` e `has_visual_panel` (0 ou 1), `description` e `created_at`.
 
-**Tabela `users`**
+`UPDATE` e `DELETE` usam `WHERE id = ? AND user_id = ?`, então só o dono altera o local.
 
-| Coluna | Tipo | Observação |
-| --- | --- | --- |
-| id | INTEGER | chave primária |
-| name | TEXT | |
-| email | TEXT | único |
-| password_hash | TEXT | SHA-256 em hexadecimal |
-| salt | TEXT | aleatório, por usuário |
-| created_at | TEXT | data ISO 8601 |
-
-**Tabela `places`**
-
-| Coluna | Tipo | Observação |
-| --- | --- | --- |
-| id | INTEGER | chave primária |
-| user_id | INTEGER | chave estrangeira para `users(id)`, `ON DELETE CASCADE` |
-| name, address, city | TEXT | |
-| website | TEXT | opcional |
-| category | TEXT | nome do enum `PlaceCategory` |
-| whatsapp, phone, email, opening_hours | TEXT | contatos e horário (opcionais) |
-| image_asset | TEXT | foto que vem com o app (caminho em `assets/images/places/`) |
-| photo | BLOB | foto enviada pelo usuário (bytes da imagem) |
-| photo_credit | TEXT | autor e licença da foto |
-| has_libras, has_text_service, has_visual_panel | INTEGER | 0 ou 1 (SQLite não tem booleano) |
-| description | TEXT | texto convertido pelo "Ver em Libras" |
-| created_at, updated_at | TEXT | datas ISO 8601 |
-
-`UPDATE` e `DELETE` usam `WHERE id = ? AND user_id = ?`, então só o dono do registro consegue alterá-lo.
+| Página do local (notebook) | Perfil (celular) |
+| --- | --- |
+| ![Detalhes](docs/telas/detalhes_notebook.png) | ![Perfil](docs/telas/perfil_celular.png) |
 
 ## Fontes dos dados
 
@@ -193,47 +96,28 @@ O banco já vem com **8 locais reais** (`lib/data/real_places.dart`), pesquisado
 
 Os outros locais aparecem com a arte da categoria. Contatos e horários vêm das páginas oficiais; o WhatsApp do Poupatempo e o 0800 da CAIXA são canais gerais, não da unidade.
 
+
 ## Estrutura do projeto
 
 ```
 lib/
-├── main.dart                      # inicia o banco (web), restaura a sessão e abre o app
-├── routes/app_routes.dart         # rotas nomeadas + proteção das telas
-├── data/real_places.dart          # os 8 locais reais que vêm no banco
-├── models/                        # AppUser, Place, PlaceCategory, AccessibilityFeature,
-│                                  # PlaceStats, GlosaLine
+├── main.dart              # abre o banco, restaura a sessão e inicia o app
+├── routes.dart            # lista de telas + proteção por login
+├── data/real_places.dart  # os 8 locais reais que já vêm no banco
+├── models/                # AppUser, Place, PlaceCategory, AccessibilityFeature, GlosaLine
 ├── services/
-│   ├── auth_service.dart          # cadastro, login, logout, sessão, hash
-│   ├── database_service.dart      # tabelas, CRUD, filtros e totais (SQLite)
-│   ├── glosa_service.dart         # palavras-chave (português → Glosa)
-│   └── libras_avatar_service.dart # avatar VLibras (web) com versão "stub" fora da web
-├── screens/                       # login, cadastro, início, formulário, detalhes, perfil
-├── widgets/                       # logo, card, selos, quadro de Libras, layout do login...
-├── theme/app_theme.dart           # cores, fonte e estilos
-└── utils/                         # validações, links (WhatsApp, mapa), datas, tamanhos de tela
-assets/
-├── fonts/                         # Atkinson Hyperlegible (OFL)
-├── images/places/                 # fotos dos locais (Wikimedia Commons)
-└── svg/                           # logo, ondas e ilustração de lista vazia
-test/                              # testes do banco, autenticação, Glosa, formulário e layout
-docs/                              # guia de estudo e imagens das telas
+│   ├── auth_service.dart        # cadastro, login, logout, perfil
+│   ├── database_service.dart    # tabelas e CRUD (SQLite)
+│   ├── glosa_service.dart       # palavras-chave (português -> Glosa)
+│   └── libras_avatar_*.dart     # avatar VLibras (web) / sem avatar (Android)
+├── screens/               # login, cadastro, início, detalhes, formulário, perfil
+├── widgets/               # peças reaproveitadas (logo, card, campos, Ver em Libras)
+├── theme/app_theme.dart   # cores, fonte e celular x notebook
+└── utils/                 # validações e links (WhatsApp, mapa)
+assets/                    # fonte, SVGs e fotos dos locais
+test/                      # testes do banco, login, Glosa e telas
+docs/GUIA_DE_ESTUDO.md     # onde mexer para cada tipo de alteração
 ```
-
-## Como funciona o avatar (VLibras)
-
-O [VLibras](https://www.gov.br/governodigital/pt-br/vlibras) é a suíte oficial e gratuita do Governo Federal que traduz português para Libras com um avatar 3D. O script dele é carregado em `web/index.html`, junto com uma pequena "ponte" em JavaScript (`window.aloVisualLibras`). No Dart, `LibrasAvatarService` chama essa ponte por `dart:js_interop`. A escolha entre a versão web e a versão sem avatar é feita por *import condicional*, então o mesmo código compila no Android.
-
-## Como funciona a conversão para Glosa (palavras-chave)
-
-`lib/services/glosa_service.dart` aplica regras simples, trecho por trecho:
-
-1. Divide o texto em trechos (pontuação, vírgula, " e ", " mas ").
-2. Remove artigos, preposições, pronomes e conectivos ("o", "de", "para", "ele", "basta"...).
-3. Coloca os verbos no infinitivo e troca palavras por formas mais diretas ("aguarde" → ESPERAR, "necessário" → PRECISAR).
-4. Reordena: **lugar/canal → objeto → NÃO → ação**, deixando o verbo no fim.
-5. Dá a cada linha um tema com ícone (LOCAL, CHAMAR, LIGAÇÃO, ESPERAR, HORÁRIO, DOCUMENTO...). Se houver negação, a linha aparece em vermelho, com um ícone de proibido.
-
-É uma **aproximação didática** da estrutura da Libras e não substitui um intérprete.
 
 ## Autora
 

@@ -2,213 +2,138 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart' show DatabaseException;
 
 import '../models/app_user.dart';
 import 'database_service.dart';
 
-/// Erro de autenticação com uma mensagem pronta para mostrar ao usuário.
+/// Erro com uma mensagem pronta para mostrar na tela.
 class AuthException implements Exception {
   final String message;
   const AuthException(this.message);
-
-  @override
-  String toString() => message;
 }
 
-/// Cadastro, login, logout e sessão do usuário.
+/// Cadastro, login, logout, sessão e perfil.
 ///
-/// Os usuários ficam na tabela `users` do SQLite. A senha é guardada
-/// como hash SHA-256 com "salt" (um valor aleatório por usuário), repetido
-/// várias vezes, para que nem quem abrir o banco consiga ler as senhas.
+/// Os usuários ficam na tabela `users`. A senha nunca é salva: guardamos
+/// o hash SHA-256 de (salt + senha). O "salt" é um texto aleatório
+/// diferente para cada usuário.
 ///
-/// A sessão (quem está logado) é lembrada no SharedPreferences, para o
-/// usuário continuar logado ao fechar e abrir o app.
-///
-/// É um [ChangeNotifier]: as telas podem ouvir mudanças de login/logout.
-class AuthService extends ChangeNotifier {
+/// A sessão (quem está logado) fica no SharedPreferences, para a pessoa
+/// continuar logada quando fechar e abrir o app.
+class AuthService {
+  /// Instância usada pelo app inteiro (os testes criam a sua).
   static AuthService instance = AuthService();
 
   AuthService({DatabaseService? database})
-    : _database = database ?? DatabaseService.instance;
+    : _db = database ?? DatabaseService.instance;
 
-  final DatabaseService _database;
+  final DatabaseService _db;
+  AppUser? currentUser;
 
-  static const _sessionKey = 'session_user_id';
-  static const _hashRounds = 10000;
+  bool get isLoggedIn => currentUser != null;
 
-  AppUser? _currentUser;
-
-  AppUser? get currentUser => _currentUser;
-  bool get isLoggedIn => _currentUser != null;
-
-  /// Chamado ao abrir o app: se havia alguém logado, recupera o usuário.
+  /// Ao abrir o app: se alguém estava logado, recupera esse usuário.
   Future<void> restoreSession() async {
     final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getInt(_sessionKey);
-    if (userId == null) return;
-
-    final user = await _database.findUserById(userId);
-    if (user == null) {
-      await prefs.remove(_sessionKey); // usuário não existe mais
-      return;
-    }
-    _currentUser = user;
-    notifyListeners();
+    final id = prefs.getInt('user_id');
+    if (id != null) currentUser = await _db.findUserById(id);
   }
 
   /// Cria a conta e já deixa o usuário logado.
-  Future<AppUser> register({
-    required String name,
-    required String email,
-    required String password,
-  }) async {
-    final normalizedEmail = normalizeEmail(email);
-
-    if (await _database.findUserByEmail(normalizedEmail) != null) {
+  Future<void> register(String name, String email, String password) async {
+    email = email.trim().toLowerCase();
+    if (await _db.findUserByEmail(email) != null) {
       throw const AuthException('Este e-mail já está cadastrado.');
     }
-
-    final salt = generateSalt();
-    final user = AppUser(
-      name: name.trim(),
-      email: normalizedEmail,
-      passwordHash: hashPassword(password, salt),
-      salt: salt,
-      createdAt: DateTime.now(),
+    final salt = _newSalt();
+    final id = await _db.insertUser(
+      AppUser(
+        name: name.trim(),
+        email: email,
+        passwordHash: hashPassword(password, salt),
+        salt: salt,
+      ),
     );
-
-    try {
-      final id = await _database.insertUser(user);
-      final saved = await _database.findUserById(id);
-      await _startSession(saved!);
-      return saved;
-    } on DatabaseException catch (e) {
-      if (e.isUniqueConstraintError()) {
-        throw const AuthException('Este e-mail já está cadastrado.');
-      }
-      throw const AuthException(
-        'Não foi possível criar a conta. Tente de novo.',
-      );
-    }
+    await _startSession(id);
   }
 
-  /// Confere e-mail e senha. A mensagem de erro é a mesma para e-mail
-  /// inexistente e senha errada, para não revelar quais e-mails existem.
-  Future<AppUser> login({
-    required String email,
-    required String password,
-  }) async {
-    final user = await _database.findUserByEmail(normalizeEmail(email));
+  /// Confere e-mail e senha. A mensagem é a mesma nos dois casos para não
+  /// revelar quais e-mails existem.
+  Future<void> login(String email, String password) async {
+    final user = await _db.findUserByEmail(email.trim().toLowerCase());
     if (user == null ||
         hashPassword(password, user.salt) != user.passwordHash) {
       throw const AuthException('E-mail ou senha incorretos.');
     }
-    await _startSession(user);
-    return user;
+    await _startSession(user.id!);
   }
 
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_sessionKey);
-    _currentUser = null;
-    notifyListeners();
+    await prefs.remove('user_id');
+    currentUser = null;
   }
 
-  Future<void> _startSession(AppUser user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_sessionKey, user.id!);
-    _currentUser = user;
-    notifyListeners();
-  }
-
-  // ---------------------------------------------------------------------
-  // Perfil
-  // ---------------------------------------------------------------------
+  // ---------------------------------------------------------------- Perfil
 
   /// Muda nome e e-mail do usuário logado.
-  Future<void> updateProfile({
-    required String name,
-    required String email,
-  }) async {
-    final user = _requireUser();
-    final normalizedEmail = normalizeEmail(email);
-
-    final other = await _database.findUserByEmail(normalizedEmail);
-    if (other != null && other.id != user.id) {
+  Future<void> updateProfile(String name, String email) async {
+    email = email.trim().toLowerCase();
+    final other = await _db.findUserByEmail(email);
+    if (other != null && other.id != currentUser!.id) {
       throw const AuthException('Este e-mail já está cadastrado.');
     }
-    try {
-      await _database.updateUserProfile(
-        id: user.id!,
-        name: name.trim(),
-        email: normalizedEmail,
-      );
-    } on DatabaseException {
-      throw const AuthException('Não foi possível salvar. Tente de novo.');
-    }
-    _currentUser = await _database.findUserById(user.id!);
-    notifyListeners();
+    await _db.updateUser(currentUser!.id!, {
+      'name': name.trim(),
+      'email': email,
+    });
+    currentUser = await _db.findUserById(currentUser!.id!);
   }
 
   /// Troca a senha, conferindo antes a senha atual.
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-  }) async {
-    final user = _requireUser();
-    if (hashPassword(currentPassword, user.salt) != user.passwordHash) {
-      throw const AuthException('A senha atual está incorreta.');
-    }
-    final salt = generateSalt();
-    await _database.updateUserPassword(
-      id: user.id!,
-      passwordHash: hashPassword(newPassword, salt),
-      salt: salt,
-    );
-    _currentUser = await _database.findUserById(user.id!);
-    notifyListeners();
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    _checkPassword(currentPassword, 'A senha atual está incorreta.');
+    final salt = _newSalt();
+    await _db.updateUser(currentUser!.id!, {
+      'password_hash': hashPassword(newPassword, salt),
+      'salt': salt,
+    });
+    currentUser = await _db.findUserById(currentUser!.id!);
   }
 
-  /// Exclui a conta (e os locais dela), depois de conferir a senha.
-  Future<void> deleteAccount({required String password}) async {
-    final user = _requireUser();
-    if (hashPassword(password, user.salt) != user.passwordHash) {
-      throw const AuthException('Senha incorreta.');
-    }
-    await _database.deleteUser(user.id!);
+  /// Exclui a conta (e os locais dela) depois de conferir a senha.
+  Future<void> deleteAccount(String password) async {
+    _checkPassword(password, 'Senha incorreta.');
+    await _db.deleteUser(currentUser!.id!);
     await logout();
   }
 
-  AppUser _requireUser() {
-    final user = _currentUser;
-    if (user == null) throw const AuthException('Entre na sua conta de novo.');
-    return user;
+  // ------------------------------------------------------ Funções de apoio
+
+  Future<void> _startSession(int userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('user_id', userId);
+    currentUser = await _db.findUserById(userId);
   }
 
-  // ---------------------------------------------------------------------
-  // Funções de apoio (estáticas para poderem ser testadas sozinhas)
-  // ---------------------------------------------------------------------
-
-  static String normalizeEmail(String email) => email.trim().toLowerCase();
-
-  /// 16 bytes aleatórios, em Base64.
-  static String generateSalt() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    return base64UrlEncode(bytes);
-  }
-
-  /// SHA-256 de (salt + senha), repetido [_hashRounds] vezes.
-  /// Repetir deixa cada tentativa de adivinhar a senha mais lenta.
-  static String hashPassword(String password, String salt) {
-    final saltBytes = utf8.encode(salt);
-    var digest = sha256.convert([...saltBytes, ...utf8.encode(password)]);
-    for (var i = 1; i < _hashRounds; i++) {
-      digest = sha256.convert([...digest.bytes, ...saltBytes]);
+  void _checkPassword(String password, String errorMessage) {
+    final user = currentUser!;
+    if (hashPassword(password, user.salt) != user.passwordHash) {
+      throw AuthException(errorMessage);
     }
-    return digest.toString();
   }
+
+  /// 16 bytes aleatórios em texto (Base64).
+  static String _newSalt() {
+    final random = Random.secure();
+    return base64Encode(List.generate(16, (_) => random.nextInt(256)));
+  }
+
+  /// SHA-256 de (salt + senha), em hexadecimal (64 caracteres).
+  static String hashPassword(String password, String salt) =>
+      sha256.convert(utf8.encode(salt + password)).toString();
 }

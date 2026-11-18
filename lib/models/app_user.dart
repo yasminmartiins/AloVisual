@@ -1,14 +1,13 @@
-/// Usuário do aplicativo, como fica salvo na tabela `users`.
+/// Usuário do app (tabela `users`).
 ///
-/// A senha nunca é guardada: guardamos só o [passwordHash] (resultado
-/// do SHA-256) e o [salt] aleatório usado para gerar esse hash.
+/// A senha nunca é guardada: só o [passwordHash] (SHA-256) e o [salt]
+/// aleatório usado para gerar esse hash.
 class AppUser {
   final int? id;
   final String name;
   final String email;
   final String passwordHash;
   final String salt;
-  final DateTime createdAt;
 
   const AppUser({
     this.id,
@@ -16,29 +15,33 @@ class AppUser {
     required this.email,
     required this.passwordHash,
     required this.salt,
-    required this.createdAt,
   });
 
-  /// Primeiro nome, usado na saudação da tela inicial.
-  String get firstName => name.trim().split(RegExp(r'\s+')).first;
+  /// Primeiro nome, para a saudação ("Olá, Yasmin").
+  String get firstName => name.split(' ').first;
 
-  /// Converte o objeto em um Map para gravar no SQLite.
+  /// Iniciais (até 2 letras), para o círculo do avatar ("YM").
+  String get initials => name
+      .split(' ')
+      .where((parte) => parte.isNotEmpty)
+      .take(2)
+      .map((parte) => parte[0].toUpperCase())
+      .join();
+
+  /// Objeto -> linha do banco.
   Map<String, Object?> toMap() => {
-    'id': id,
     'name': name,
     'email': email,
     'password_hash': passwordHash,
     'salt': salt,
-    'created_at': createdAt.toIso8601String(),
   };
 
-  /// Cria o objeto a partir de uma linha lida do SQLite.
+  /// Linha do banco -> objeto.
   factory AppUser.fromMap(Map<String, Object?> map) => AppUser(
-    id: map['id'] as int?,
+    id: map['id'] as int,
     name: map['name'] as String,
     email: map['email'] as String,
     passwordHash: map['password_hash'] as String,
     salt: map['salt'] as String,
-    createdAt: DateTime.parse(map['created_at'] as String),
   );
 }

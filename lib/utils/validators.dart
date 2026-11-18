@@ -1,72 +1,50 @@
-/// Validações dos formulários. Cada função recebe o texto digitado e
-/// devolve a mensagem de erro, ou null quando o valor está correto
-/// (é o formato que o `validator` do TextFormField espera).
+/// Validações dos formulários.
+///
+/// Cada função recebe o que foi digitado e devolve a mensagem de erro,
+/// ou null quando está tudo certo (é o que o `validator:` do campo espera).
 class Validators {
-  Validators._();
+  static bool _empty(String? v) => v == null || v.trim().isEmpty;
 
-  static final _emailRegex = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
+  /// Campo obrigatório com um mínimo de letras. [campo] entra na frase:
+  /// "Preencha o nome."
+  static String? required(String? v, String campo, {int min = 1}) {
+    if (_empty(v)) return 'Preencha $campo.';
+    if (v!.trim().length < min) return 'Escreva pelo menos $min caracteres.';
+    return null;
+  }
 
-  static bool _isEmpty(String? value) => value == null || value.trim().isEmpty;
-
-  static String? name(String? value) =>
-      minLength(value, 3, field: 'o seu nome');
-
-  static String? email(String? value) {
-    if (_isEmpty(value)) return 'Preencha o e-mail.';
-    if (!_emailRegex.hasMatch(value!.trim())) {
+  static String? email(String? v) {
+    if (_empty(v)) return 'Preencha o e-mail.';
+    if (!RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$').hasMatch(v!.trim())) {
       return 'Digite um e-mail válido, como nome@exemplo.com.';
     }
     return null;
   }
 
-  static String? password(String? value) {
-    if (value == null || value.isEmpty) return 'Preencha a senha.';
-    if (value.length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
+  static String? password(String? v) {
+    if (v == null || v.isEmpty) return 'Preencha a senha.';
+    if (v.length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
     return null;
   }
 
-  static String? confirmPassword(String? value, String password) {
-    if (value == null || value.isEmpty) return 'Repita a senha.';
-    if (value != password) return 'As senhas não são iguais.';
-    return null;
+  static String? confirmPassword(String? v, String password) =>
+      v == password ? null : 'As senhas não são iguais.';
+
+  // ---- Campos opcionais: vazio pode; preenchido precisa estar certo ----
+
+  static String? optionalEmail(String? v) => _empty(v) ? null : email(v);
+
+  /// Telefone com DDD: 10 ou 11 números (0800 também vale).
+  static String? optionalPhone(String? v) {
+    if (_empty(v)) return null;
+    final digits = v!.replaceAll(RegExp(r'\D'), '');
+    return digits.length == 10 || digits.length == 11
+        ? null
+        : 'Digite com DDD, como (11) 91234-5678.';
   }
 
-  /// Site é opcional; se for preenchido, precisa parecer um endereço web.
-  static String? optionalWebsite(String? value) {
-    if (_isEmpty(value)) return null;
-    final site = value!.trim();
-    if (site.contains(' ') || !site.contains('.')) {
-      return 'Digite um site válido, como www.exemplo.com.br.';
-    }
-    return null;
-  }
-
-  /// Telefone/WhatsApp opcional: se preenchido, precisa ter DDD + número
-  /// (10 ou 11 dígitos; o 55 do Brasil é aceito na frente).
-  static String? optionalPhone(String? value) {
-    if (_isEmpty(value)) return null;
-    final digits = onlyDigits(value!);
-    final local = digits.startsWith('55') && digits.length > 11
-        ? digits.substring(2)
-        : digits;
-    if (local.length < 10 || local.length > 11) {
-      return 'Digite com DDD, como (11) 91234-5678.';
-    }
-    return null;
-  }
-
-  static String? optionalEmail(String? value) =>
-      _isEmpty(value) ? null : email(value);
-
-  static String onlyDigits(String value) => value.replaceAll(RegExp(r'\D'), '');
-
-  /// Campo obrigatório com tamanho mínimo.
-  /// [field] vai no meio da frase: "Preencha [field]." (ex.: "o endereço").
-  static String? minLength(String? value, int min, {required String field}) {
-    if (_isEmpty(value)) return 'Preencha $field.';
-    if (value!.trim().length < min) {
-      return 'Escreva pelo menos $min caracteres.';
-    }
-    return null;
-  }
+  static String? optionalWebsite(String? v) =>
+      _empty(v) || (v!.contains('.') && !v.contains(' '))
+      ? null
+      : 'Digite um site válido, como www.exemplo.com.br.';
 }

@@ -1,7 +1,7 @@
 name: alo_visual
 description: "AlôVisual - locais com atendimento acessível para pessoas surdas"
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.13.1
@@ -15,7 +15,7 @@ dependencies:
   crypto: ^3.0.8                # hash SHA-256 das senhas
   shared_preferences: ^2.5.6    # sessão do usuário logado
   flutter_svg: ^2.4.0           # logo e ilustrações em SVG
-  url_launcher: ^6.3.3          # abrir o site oficial do local
+  url_launcher: ^6.3.3          # abrir WhatsApp, mapa, e-mail e site
   image_picker: ^1.2.4          # escolher foto do local
 
 dev_dependencies:
@@ -37,10 +37,5 @@ flutter:
     - family: Atkinson
       fonts:
         - asset: assets/fonts/AtkinsonHyperlegible-Regular.ttf
-        - asset: assets/fonts/AtkinsonHyperlegible-Italic.ttf
-          style: italic
         - asset: assets/fonts/AtkinsonHyperlegible-Bold.ttf
           weight: 700
-        - asset: assets/fonts/AtkinsonHyperlegible-BoldItalic.ttf
-          weight: 700
-          style: italic

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Categorias de estabelecimento. No banco fica salvo o [name] do enum
-/// (por exemplo "saude"), e na tela aparecem o [label], o [icon] e a [color].
+/// Categorias de local. No banco fica salvo o nome do item (ex.: "saude").
+/// Para criar uma categoria nova, basta acrescentar uma linha aqui.
 enum PlaceCategory {
   saude('Saúde', Icons.local_hospital_outlined, Color(0xFFC92A2A)),
   banco('Banco', Icons.account_balance_outlined, Color(0xFF1971C2)),
@@ -21,8 +21,7 @@ enum PlaceCategory {
   final IconData icon;
   final Color color;
 
-  /// Converte o texto salvo no banco de volta para o enum.
-  /// Se o valor for desconhecido, cai em [PlaceCategory.outro].
-  static PlaceCategory fromName(String? name) => PlaceCategory.values
-      .firstWhere((c) => c.name == name, orElse: () => PlaceCategory.outro);
+  /// Converte o texto do banco de volta para a categoria.
+  static PlaceCategory fromName(String name) =>
+      values.firstWhere((c) => c.name == name, orElse: () => outro);
 }

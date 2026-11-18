@@ -1,20 +1,9 @@
-// Versão web: conversa com a ponte `window.aloVisualLibras`, criada em
-// web/index.html, que controla o widget do VLibras.
+// Versão para o navegador: chama a função `aloVisualLibras.play`, criada
+// em web/index.html, que abre o avatar do VLibras e traduz o texto.
 import 'dart:js_interop';
 
-@JS('aloVisualLibras')
-external _Bridge? get _bridge;
+@JS('aloVisualLibras.play')
+external JSPromise<JSBoolean> _play(JSString texto);
 
-extension type _Bridge(JSObject _) implements JSObject {
-  external JSBoolean available();
-  external JSPromise<JSBoolean> play(JSString text);
-}
-
-bool isAvailable() => _bridge?.available().toDart ?? false;
-
-Future<bool> play(String text) async {
-  final bridge = _bridge;
-  if (bridge == null) return false;
-  final ok = await bridge.play(text.toJS).toDart;
-  return ok.toDart;
-}
+Future<bool> play(String texto) async =>
+    (await _play(texto.toJS).toDart).toDart;

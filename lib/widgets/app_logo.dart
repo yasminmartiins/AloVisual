@@ -3,38 +3,20 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/app_theme.dart';
 
-/// Marca do app: o símbolo (balão de conversa com um olho, em SVG)
-/// e o nome "AlôVisual".
+/// Logo do app: símbolo em SVG (balão com um olho) + o nome "AlôVisual".
+/// [light] = texto claro, para usar sobre fundo escuro.
 class AppLogo extends StatelessWidget {
-  const AppLogo({
-    super.key,
-    this.size = 40,
-    this.light = false,
-    this.showName = true,
-  });
+  const AppLogo({super.key, this.size = 40, this.light = false});
 
-  /// Tamanho do símbolo em pixels.
   final double size;
-
-  /// true = texto branco (para fundos escuros).
   final bool light;
-
-  final bool showName;
 
   @override
   Widget build(BuildContext context) {
-    final symbol = SvgPicture.asset(
-      'assets/svg/logo.svg',
-      width: size,
-      height: size,
-      semanticsLabel: 'AlôVisual',
-    );
-    if (!showName) return symbol;
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        symbol,
+        SvgPicture.asset('assets/svg/logo.svg', width: size, height: size),
         SizedBox(width: size * 0.3),
         Text.rich(
           TextSpan(
@@ -51,13 +33,43 @@ class AppLogo extends StatelessWidget {
               ),
             ],
           ),
-          style: TextStyle(
-            fontSize: size * 0.55,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ),
+          style: TextStyle(fontSize: size * 0.55, fontWeight: FontWeight.bold),
         ),
       ],
+    );
+  }
+}
+
+/// Cabeçalho em degradê com ondas decorativas (usado no login, na tela
+/// inicial e no perfil).
+class GradientHeader extends StatelessWidget {
+  const GradientHeader({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        gradient: AppColors.gradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: Stack(
+        children: [
+          // Ondas (assets/svg/waves.svg), só enfeite, bem transparentes.
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Opacity(
+              opacity: 0.25,
+              child: SvgPicture.asset('assets/svg/waves.svg', width: 300),
+            ),
+          ),
+          SafeArea(bottom: false, child: child),
+        ],
+      ),
     );
   }
 }

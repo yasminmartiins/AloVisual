@@ -1,60 +1,42 @@
-import 'dart:math';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:path/path.dart' as p;
+import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/real_places.dart';
 import '../models/accessibility_feature.dart';
 import '../models/app_user.dart';
 import '../models/place.dart';
-import '../models/place_stats.dart';
 
-/// Acesso à base de dados SQLite.
+/// Todo o acesso ao banco SQLite fica aqui: criar as tabelas e o CRUD de
+/// usuários e locais. As telas nunca escrevem SQL; chamam estes métodos.
 ///
-/// Concentra todo o SQL do app: criação das tabelas e o CRUD de
-/// usuários e locais. As telas nunca escrevem SQL; elas chamam os
-/// métodos desta classe.
-///
-/// No Android o arquivo fica na pasta de bancos do app. No navegador
-/// (Chrome) o sqflite usa SQLite compilado para WebAssembly e guarda os
-/// dados no IndexedDB do navegador (veja main.dart).
+/// No Android o banco é um arquivo do app. No navegador, o SQLite roda em
+/// WebAssembly (web/sqlite3.wasm) e os dados ficam no IndexedDB.
 class DatabaseService {
-  /// Instância única usada pelo app. Os testes criam a sua própria,
-  /// com banco em memória.
+  /// Instância usada pelo app inteiro. Os testes trocam por um banco em
+  /// memória, passando [path].
   static DatabaseService instance = DatabaseService();
 
-  DatabaseService({String? path}) : _customPath = path;
+  DatabaseService({this.path});
 
-  static const _fileName = 'alovisual.db';
-  static const _version = 1;
-
-  final String? _customPath;
+  final String? path;
   Database? _db;
 
-  Future<Database> get database async => _db ??= await _open();
-
-  Future<Database> _open() async {
-    final path =
-        _customPath ??
-        (kIsWeb ? _fileName : p.join(await getDatabasesPath(), _fileName));
-
-    return openDatabase(
-      path,
-      version: _version,
-      // Liga as chaves estrangeiras: apagar um usuário apaga os locais dele.
+  /// Abre o banco na primeira vez que alguém precisa dele.
+  Future<Database> get database async {
+    _db ??= await openDatabase(
+      path ??
+          (kIsWeb
+              ? 'alovisual.db'
+              : join(await getDatabasesPath(), 'alovisual.db')),
+      version: 1,
+      // Liga as chaves estrangeiras: excluir um usuário exclui os locais dele.
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: (db, version) async {
-        await _createTables(db);
-        await _insertRealPlaces(db);
-      },
-      // Roda quando _version aumenta, em quem já tem o banco criado.
-      // Exemplo, se a versão 2 acrescentar o telefone do local:
-      //   if (oldVersion < 2) {
-      //     await db.execute('ALTER TABLE places ADD COLUMN phone TEXT');
-      //   }
-      onUpgrade: (db, oldVersion, newVersion) async {},
+      onCreate: _createTables,
+      // Se um dia mudar a estrutura: troque version para 2 e faça aqui, ex.:
+      //   if (oldVersion < 2) await db.execute('ALTER TABLE places ADD COLUMN x TEXT');
     );
+    return _db!;
   }
 
   Future<void> close() async {
@@ -62,30 +44,25 @@ class DatabaseService {
     _db = null;
   }
 
-  // ---------------------------------------------------------------------
-  // Criação das tabelas
-  // ---------------------------------------------------------------------
-
-  Future<void> _createTables(Database db) async {
+  /// Cria as tabelas e grava os locais reais (lib/data/real_places.dart).
+  Future<void> _createTables(Database db, int version) async {
     await db.execute('''
       CREATE TABLE users (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,
-        name          TEXT    NOT NULL,
-        email         TEXT    NOT NULL UNIQUE,
-        password_hash TEXT    NOT NULL,
-        salt          TEXT    NOT NULL,
-        created_at    TEXT    NOT NULL
+        name          TEXT NOT NULL,
+        email         TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        salt          TEXT NOT NULL
       )
     ''');
-
     await db.execute('''
       CREATE TABLE places (
         id               INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id          INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-        name             TEXT    NOT NULL,
-        category         TEXT    NOT NULL,
-        address          TEXT    NOT NULL,
-        city             TEXT    NOT NULL,
+        name             TEXT NOT NULL,
+        category         TEXT NOT NULL,
+        address          TEXT NOT NULL,
+        city             TEXT NOT NULL,
         website          TEXT,
         whatsapp         TEXT,
         phone            TEXT,
@@ -94,138 +71,84 @@ class DatabaseService {
         image_asset      TEXT,
         photo            BLOB,
         photo_credit     TEXT,
-        has_libras       INTEGER NOT NULL DEFAULT 0,
-        has_text_service INTEGER NOT NULL DEFAULT 0,
-        has_visual_panel INTEGER NOT NULL DEFAULT 0,
-        description      TEXT    NOT NULL,
-        created_at       TEXT    NOT NULL,
-        updated_at       TEXT    NOT NULL
+        has_libras       INTEGER NOT NULL,
+        has_text_service INTEGER NOT NULL,
+        has_visual_panel INTEGER NOT NULL,
+        description      TEXT NOT NULL,
+        created_at       TEXT NOT NULL
       )
     ''');
 
-    await db.execute('CREATE INDEX idx_places_user ON places (user_id)');
-  }
-
-  /// Locais reais (lib/data/real_places.dart), para o app já abrir com
-  /// conteúdo. Pertencem ao usuário "Equipe AlôVisual", que não tem senha
-  /// válida (ninguém consegue entrar com ele), então ninguém pode editá-los.
-  Future<void> _insertRealPlaces(Database db) async {
-    final now = DateTime.now();
+    // Dono dos locais reais: uma conta sem senha válida, que ninguém
+    // consegue usar. Por isso ninguém pode editar esses locais.
     final teamId = await db.insert('users', {
       'name': 'Equipe AlôVisual',
       'email': 'equipe@alovisual.app',
-      'password_hash': 'conta-sem-acesso',
-      'salt': Random.secure().nextInt(1000000000).toString(),
-      'created_at': now.toIso8601String(),
+      'password_hash': 'sem-acesso',
+      'salt': 'sem-acesso',
     });
-
-    for (final place in realPlaces(ownerId: teamId, date: now)) {
-      await db.insert('places', place.toMap()..remove('id'));
+    for (final place in realPlaces(ownerId: teamId, date: DateTime.now())) {
+      await db.insert('places', place.toMap());
     }
   }
 
-  // ---------------------------------------------------------------------
-  // Usuários
-  // ---------------------------------------------------------------------
+  // ------------------------------------------------------------- Usuários
 
-  /// Insere o usuário e devolve o id gerado.
-  /// Lança [DatabaseException] se o e-mail já existir (coluna UNIQUE).
-  Future<int> insertUser(AppUser user) async {
-    final db = await database;
-    return db.insert('users', user.toMap()..remove('id'));
-  }
+  /// Grava um usuário novo e devolve o id. Dá erro se o e-mail já existe.
+  Future<int> insertUser(AppUser user) async =>
+      (await database).insert('users', user.toMap());
 
   Future<AppUser?> findUserByEmail(String email) async {
-    final db = await database;
-    final rows = await db.query(
+    final rows = await (await database).query(
       'users',
       where: 'email = ?',
       whereArgs: [email],
-      limit: 1,
     );
     return rows.isEmpty ? null : AppUser.fromMap(rows.first);
   }
 
   Future<AppUser?> findUserById(int id) async {
-    final db = await database;
-    final rows = await db.query(
+    final rows = await (await database).query(
       'users',
       where: 'id = ?',
       whereArgs: [id],
-      limit: 1,
     );
     return rows.isEmpty ? null : AppUser.fromMap(rows.first);
   }
 
-  /// Atualiza nome e e-mail. Lança [DatabaseException] se o e-mail já
-  /// pertencer a outra conta.
-  Future<void> updateUserProfile({
-    required int id,
-    required String name,
-    required String email,
-  }) async {
-    final db = await database;
-    await db.update(
-      'users',
-      {'name': name, 'email': email},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
+  /// Atualiza os dados do usuário (nome, e-mail e/ou senha).
+  Future<void> updateUser(int id, Map<String, Object?> values) async =>
+      (await database).update(
+        'users',
+        values,
+        where: 'id = ?',
+        whereArgs: [id],
+      );
 
-  Future<void> updateUserPassword({
-    required int id,
-    required String passwordHash,
-    required String salt,
-  }) async {
-    final db = await database;
-    await db.update(
-      'users',
-      {'password_hash': passwordHash, 'salt': salt},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
+  /// Exclui o usuário. Os locais dele somem juntos (ON DELETE CASCADE).
+  Future<void> deleteUser(int id) async =>
+      (await database).delete('users', where: 'id = ?', whereArgs: [id]);
 
-  /// Exclui a conta. Os locais dela somem junto (ON DELETE CASCADE).
-  Future<void> deleteUser(int id) async {
-    final db = await database;
-    await db.delete('users', where: 'id = ?', whereArgs: [id]);
-  }
+  // ---------------------------------------------------- Locais (CRUD)
 
-  Future<int> countPlacesByUser(int userId) async {
-    final db = await database;
-    final rows = await db.rawQuery(
-      'SELECT COUNT(*) AS total FROM places WHERE user_id = ?',
-      [userId],
-    );
-    return rows.first['total'] as int;
-  }
+  /// CREATE
+  Future<int> insertPlace(Place place) async =>
+      (await database).insert('places', place.toMap());
 
-  // ---------------------------------------------------------------------
-  // Locais (CRUD)
-  // ---------------------------------------------------------------------
-
-  /// CREATE: insere um local e devolve o id gerado.
-  Future<int> insertPlace(Place place) async {
-    final db = await database;
-    return db.insert('places', place.toMap()..remove('id'));
-  }
-
-  /// READ: lista os locais, já com o nome de quem cadastrou.
-  ///
-  /// - [features]: só traz locais que tenham TODOS os recursos marcados.
-  /// - [city]: só traz locais dessa cidade.
-  /// - [onlyUserId]: só traz os locais cadastrados por esse usuário.
-  /// - [search]: procura no nome, no endereço e na cidade.
+  /// READ (lista). Os filtros são opcionais:
+  /// - [features]: só locais com TODOS esses recursos;
+  /// - [city]: só dessa cidade;
+  /// - [userId]: só os cadastrados por esse usuário;
+  /// - [search]: texto no nome, endereço ou cidade.
   Future<List<Place>> getPlaces({
     Set<AccessibilityFeature> features = const {},
     String? city,
-    int? onlyUserId,
+    int? userId,
     String search = '',
   }) async {
-    final db = await database;
-    final where = <String>[];
+    final where = <String>[
+      '1 = 1',
+    ]; // condição "sempre verdadeira" para começar
     final args = <Object?>[];
 
     for (final feature in features) {
@@ -235,35 +158,32 @@ class DatabaseService {
       where.add('p.city = ?');
       args.add(city);
     }
-    if (onlyUserId != null) {
+    if (userId != null) {
       where.add('p.user_id = ?');
-      args.add(onlyUserId);
+      args.add(userId);
     }
-    final term = search.trim();
-    if (term.isNotEmpty) {
+    if (search.trim().isNotEmpty) {
       where.add('(p.name LIKE ? OR p.address LIKE ? OR p.city LIKE ?)');
-      args.addAll(['%$term%', '%$term%', '%$term%']);
+      final term = '%${search.trim()}%';
+      args.addAll([term, term, term]);
     }
 
-    final rows = await db.rawQuery('''
+    // JOIN com users para trazer o nome de quem cadastrou.
+    final rows = await (await database).rawQuery('''
       SELECT p.*, u.name AS owner_name
-      FROM places p
-      JOIN users u ON u.id = p.user_id
-      ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'}
-      ORDER BY p.name COLLATE NOCASE
+      FROM places p JOIN users u ON u.id = p.user_id
+      WHERE ${where.join(' AND ')}
+      ORDER BY p.name
     ''', args);
-
     return rows.map(Place.fromMap).toList();
   }
 
-  /// READ: busca um local pelo id (ou null se não existir mais).
-  Future<Place?> getPlaceById(int id) async {
-    final db = await database;
-    final rows = await db.rawQuery(
+  /// READ (um só). null se o local não existe mais.
+  Future<Place?> getPlace(int id) async {
+    final rows = await (await database).rawQuery(
       '''
       SELECT p.*, u.name AS owner_name
-      FROM places p
-      JOIN users u ON u.id = p.user_id
+      FROM places p JOIN users u ON u.id = p.user_id
       WHERE p.id = ?
     ''',
       [id],
@@ -271,60 +191,52 @@ class DatabaseService {
     return rows.isEmpty ? null : Place.fromMap(rows.first);
   }
 
-  /// Cidades que têm pelo menos um local, em ordem alfabética.
+  /// UPDATE. O `user_id` no WHERE garante que só o dono altera.
+  /// Devolve quantas linhas mudaram (0 = não é o dono).
+  Future<int> updatePlace(Place place) async => (await database).update(
+    'places',
+    place.toMap(),
+    where: 'id = ? AND user_id = ?',
+    whereArgs: [place.id, place.userId],
+  );
+
+  /// DELETE, também só para o dono. Devolve 0 se não for o dono.
+  Future<int> deletePlace(int placeId, int userId) async =>
+      (await database).delete(
+        'places',
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [placeId, userId],
+      );
+
+  // ------------------------------------------ Números da tela inicial
+
+  /// Cidades que têm locais, em ordem alfabética (para o filtro).
   Future<List<String>> getCities() async {
-    final db = await database;
-    final rows = await db.rawQuery(
-      'SELECT DISTINCT city FROM places ORDER BY city COLLATE NOCASE',
+    final rows = await (await database).rawQuery(
+      'SELECT DISTINCT city FROM places ORDER BY city',
     );
-    return rows.map((r) => r['city'] as String).toList();
+    return [for (final row in rows) row['city'] as String];
   }
 
-  /// Totais para o painel da tela inicial (contados no próprio SQL).
-  Future<PlaceStats> getStats() async {
-    final db = await database;
-    final row = (await db.rawQuery('''
-      SELECT COUNT(*)                     AS total,
-             COUNT(DISTINCT city)         AS cities,
-             COALESCE(SUM(has_libras), 0)       AS libras,
-             COALESCE(SUM(has_text_service), 0) AS texto,
-             COALESCE(SUM(has_visual_panel), 0) AS painel
+  /// Totais: {'total': 8, 'cidades': 4, 'has_libras': 8, ...}.
+  Future<Map<String, int>> getStats() async {
+    final row = (await (await database).rawQuery('''
+      SELECT COUNT(*) AS total,
+             COUNT(DISTINCT city) AS cidades,
+             SUM(has_libras) AS has_libras,
+             SUM(has_text_service) AS has_text_service,
+             SUM(has_visual_panel) AS has_visual_panel
       FROM places
     ''')).first;
-    return PlaceStats(
-      total: row['total'] as int,
-      cities: row['cities'] as int,
-      byFeature: {
-        AccessibilityFeature.libras: row['libras'] as int,
-        AccessibilityFeature.texto: row['texto'] as int,
-        AccessibilityFeature.painel: row['painel'] as int,
-      },
-    );
+    return row.map((key, value) => MapEntry(key, (value as int?) ?? 0));
   }
 
-  /// UPDATE: atualiza o local. O `user_id` no WHERE garante que só o dono
-  /// consegue alterar. Devolve quantas linhas mudaram (0 = não permitido).
-  Future<int> updatePlace(Place place) async {
-    final db = await database;
-    final values = place.toMap()
-      ..remove('id')
-      ..remove('user_id')
-      ..remove('created_at');
-    return db.update(
-      'places',
-      values,
-      where: 'id = ? AND user_id = ?',
-      whereArgs: [place.id, place.userId],
+  /// Quantos locais o usuário cadastrou (mostrado no perfil).
+  Future<int> countPlacesOf(int userId) async {
+    final rows = await (await database).rawQuery(
+      'SELECT COUNT(*) AS total FROM places WHERE user_id = ?',
+      [userId],
     );
-  }
-
-  /// DELETE: exclui o local, também só se pertencer ao usuário.
-  Future<int> deletePlace({required int placeId, required int userId}) async {
-    final db = await database;
-    return db.delete(
-      'places',
-      where: 'id = ? AND user_id = ?',
-      whereArgs: [placeId, userId],
-    );
+    return rows.first['total'] as int;
   }
 }

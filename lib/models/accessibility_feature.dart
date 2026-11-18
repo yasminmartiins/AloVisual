@@ -1,59 +1,51 @@
 import 'package:flutter/material.dart';
 
-/// Recursos de acessibilidade que um local pode oferecer.
+/// Recursos de acessibilidade que um local pode ter.
 ///
-/// Cada recurso vira um selo colorido no card, um filtro na tela inicial
-/// e uma opção no formulário. Para criar um recurso novo, acrescente um
-/// item aqui, uma coluna na tabela `places` (DatabaseService) e um campo
-/// em Place.
+/// Cada um vira um selo no card, um filtro na tela inicial e uma opção
+/// no formulário. Para criar um recurso novo: acrescente aqui, crie a
+/// coluna na tabela `places` (database_service.dart) e o campo em Place.
 enum AccessibilityFeature {
+  // Ordem dos valores: ícone, nome completo, nome curto, explicação,
+  // coluna no banco e cor.
   libras(
-    icon: Icons.sign_language,
-    label: 'Atendimento em Libras',
-    shortLabel: 'Libras',
-    hint: 'Intérprete (presencial ou por vídeo) ou equipe que sinaliza',
-    column: 'has_libras',
-    color: Color(0xFF7C3AED),
+    Icons.sign_language,
+    'Atendimento em Libras',
+    'Libras',
+    'Intérprete (presencial ou por vídeo) ou equipe que sinaliza',
+    'has_libras',
+    Color(0xFF7C3AED),
   ),
   texto(
-    icon: Icons.forum_outlined,
-    label: 'Atendimento por texto',
-    shortLabel: 'WhatsApp / Texto',
-    hint: 'WhatsApp, SMS ou chat, sem precisar ligar',
-    column: 'has_text_service',
-    color: Color(0xFF0F8A5F),
+    Icons.forum_outlined,
+    'Atendimento por texto',
+    'WhatsApp / Texto',
+    'WhatsApp, SMS ou chat, sem precisar ligar',
+    'has_text_service',
+    Color(0xFF0F8A5F),
   ),
   painel(
-    icon: Icons.tv_outlined,
-    label: 'Painel visual',
-    shortLabel: 'Painel visual',
-    hint: 'Senha luminosa ou chamada na tela',
-    column: 'has_visual_panel',
-    color: Color(0xFFD9480F),
+    Icons.tv_outlined,
+    'Painel visual',
+    'Painel visual',
+    'Senha luminosa ou chamada na tela',
+    'has_visual_panel',
+    Color(0xFFD9480F),
   );
 
-  const AccessibilityFeature({
-    required this.icon,
-    required this.label,
-    required this.shortLabel,
-    required this.hint,
-    required this.column,
-    required this.color,
-  });
+  const AccessibilityFeature(
+    this.icon,
+    this.label,
+    this.shortLabel,
+    this.hint,
+    this.column,
+    this.color,
+  );
 
   final IconData icon;
-
-  /// Nome completo, usado no formulário e nos detalhes.
   final String label;
-
-  /// Nome curto, usado nos selos e nos filtros.
   final String shortLabel;
-
-  /// Explicação curta do que conta como esse recurso.
   final String hint;
-
-  /// Nome da coluna correspondente na tabela `places`.
   final String column;
-
   final Color color;
 }

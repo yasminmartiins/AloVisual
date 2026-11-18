@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Temas das linhas do quadro "Ver em Libras". Cada um tem um rótulo
-/// curto (palavra-chave) e um ícone.
+/// Temas das linhas de palavras-chave, cada um com rótulo e ícone.
 enum GlosaTopic {
   libras('LIBRAS', Icons.sign_language),
   chamar('CHAMAR', Icons.forum_outlined),
@@ -20,39 +19,17 @@ enum GlosaTopic {
   final IconData icon;
 }
 
-/// Uma linha do quadro "Ver em Libras", por exemplo:
-///
-///     CHAMAR: WHATSAPP RECEPÇÃO MENSAGEM ENVIAR
-///
-/// [topic] = chamar, [content] = WHATSAPP RECEPÇÃO ...
-/// [negated] indica que o trecho tinha negação ("não", "sem", "nunca");
-/// na tela ele aparece em vermelho, com um ícone de proibido.
+/// Uma linha do quadro de palavras-chave. Ex.:
+///   topic = chamar, content = "WHATSAPP RECEPÇÃO MENSAGEM ENVIAR"
+/// [negated] = o trecho tinha "não"/"sem"/"nunca" (aparece em vermelho).
 class GlosaLine {
   final GlosaTopic topic;
   final String content;
   final bool negated;
 
-  const GlosaLine({
-    required this.topic,
-    required this.content,
-    this.negated = false,
-  });
+  const GlosaLine(this.topic, this.content, {this.negated = false});
 
-  String get label => topic.label;
-
+  /// Texto da linha, usado nos testes. Ex.: "(não) LIGAÇÃO: NÃO PRECISAR".
   @override
-  String toString() {
-    final prefix = negated ? '(não) ' : '';
-    return content.isEmpty ? '$prefix$label' : '$prefix$label: $content';
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is GlosaLine &&
-      other.topic == topic &&
-      other.content == content &&
-      other.negated == negated;
-
-  @override
-  int get hashCode => Object.hash(topic, content, negated);
+  String toString() => '${negated ? '(não) ' : ''}${topic.label}: $content';
 }

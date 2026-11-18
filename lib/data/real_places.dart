@@ -1,21 +1,15 @@
 import '../models/place.dart';
 import '../models/place_category.dart';
 
-/// Locais reais com atendimento acessível para pessoas surdas.
+/// Os 8 locais reais que já vêm no app (gravados quando o banco é criado).
 ///
-/// Pesquisados em novembro de 2026 em sites oficiais e na imprensa (as
-/// fontes estão no README, seção "Fontes dos dados"). Um recurso só foi
-/// marcado quando alguma fonte o confirma; por isso nenhum local tem
-/// "painel visual" marcado: não encontramos fonte que confirme.
-///
-/// Contatos e horários também vêm de páginas oficiais. Os WhatsApp do
-/// Poupatempo e o telefone da CAIXA (0800 para surdos, com Libras por
-/// vídeo) são canais gerais, não da unidade. Fotos: Wikimedia Commons,
-/// com autor e licença em photoCredit.
-///
-/// Informações de atendimento mudam: o app sempre sugere conferir no
-/// site oficial antes de ir.
+/// Dados pesquisados em nov/2026 em sites oficiais (fontes no README).
+/// Um recurso só foi marcado quando uma fonte confirma; por isso nenhum
+/// tem "painel visual". Fotos do Wikimedia Commons (crédito em credit).
+/// Para mudar um local: edite aqui e apague os dados do site no navegador
+/// (F12 > Application > Clear site data) para o banco ser recriado.
 List<Place> realPlaces({required int ownerId, required DateTime date}) {
+  // Atalho para não repetir userId, data e o caminho da foto em cada local.
   Place place({
     required String name,
     required PlaceCategory category,
@@ -49,7 +43,6 @@ List<Place> realPlaces({required int ownerId, required DateTime date}) {
     hasVisualPanel: false,
     description: description,
     createdAt: date,
-    updatedAt: date,
   );
 
   return [

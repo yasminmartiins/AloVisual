@@ -1,30 +1,21 @@
-// Escolhe a implementação certa: na web usa o VLibras; nas outras
-// plataformas, uma versão que só avisa que o avatar não está disponível.
+// Import condicional: no navegador usa libras_avatar_web.dart (VLibras);
+// no Android e nos testes usa libras_avatar_stub.dart (sem avatar).
 import 'libras_avatar_stub.dart'
     if (dart.library.js_interop) 'libras_avatar_web.dart'
-    as impl;
+    as plataforma;
 
-/// Avatar 3D que faz os sinais em Libras.
+/// Avatar 3D que faz os sinais em Libras (VLibras, do Governo Federal).
 ///
-/// Usa o VLibras, tradutor oficial do Governo Federal: o texto em
-/// português vai para o serviço do VLibras e o avatar (Ícaro, Hosana ou
-/// Guga) sinaliza na tela. O script é carregado em web/index.html.
-///
-/// Precisa de internet. Sem ela (ou fora do navegador), o app mostra as
-/// palavras-chave geradas pelo GlosaService.
+/// O script do VLibras é carregado em web/index.html. O texto em
+/// português vai para o VLibras e o avatar sinaliza no canto da tela.
+/// Precisa de internet; sem ela, a tela oferece as palavras-chave.
 class LibrasAvatarService {
-  LibrasAvatarService._();
-
-  /// true quando o VLibras foi carregado nesta plataforma.
-  static bool get isAvailable => impl.isAvailable();
-
-  /// Abre o avatar e traduz o [text]. Devolve false se não conseguiu.
-  static Future<bool> play(String text) async {
-    if (text.trim().isEmpty || !isAvailable) return false;
+  /// Mostra o [texto] em Libras. Devolve false se não conseguiu.
+  static Future<bool> play(String texto) async {
     try {
-      return await impl.play(text.trim());
+      return await plataforma.play(texto);
     } catch (_) {
-      return false;
+      return false; // sem internet ou o VLibras não carregou
     }
   }
 }

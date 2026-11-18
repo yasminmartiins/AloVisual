@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../routes/app_routes.dart';
+import '../routes.dart';
 import '../services/auth_service.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_layout.dart';
-import '../widgets/error_banner.dart';
-import '../widgets/password_field.dart';
+import '../widgets/form_widgets.dart';
 
+/// Tela de cadastro: nome, e-mail, senha e confirmação.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -16,49 +16,20 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
+  final _nome = TextEditingController();
+  final _email = TextEditingController();
+  final _senha = TextEditingController();
+  final _confirmar = TextEditingController();
+  String? _erro;
 
-  bool _loading = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    setState(() => _error = null);
+  Future<void> _criarConta() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _loading = true);
     try {
-      final user = await AuthService.instance.register(
-        name: _nameController.text,
-        email: _emailController.text,
-        password: _passwordController.text,
-      );
+      await AuthService.instance.register(_nome.text, _email.text, _senha.text);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Conta criada. Boas-vindas, ${user.firstName}!'),
-        ),
-      );
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      Navigator.pushNamedAndRemoveUntil(context, Routes.home, (_) => false);
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
-    } catch (e, stack) {
-      debugPrint('Erro inesperado no cadastro: $e\n$stack');
-      setState(() => _error = 'Algo deu errado. Tente de novo.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      setState(() => _erro = e.message); // ex.: e-mail já cadastrado
     }
   }
 
@@ -66,30 +37,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return AuthLayout(
       title: 'Crie sua conta',
-      subtitle: 'Com ela você indica locais e mantém as informações em dia.',
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
-            if (_error != null) ...[
-              ErrorBanner(_error!),
-              const SizedBox(height: 16),
-            ],
+            if (_erro != null) ErrorBanner(_erro!),
             TextFormField(
-              controller: _nameController,
+              controller: _nome,
               textInputAction: TextInputAction.next,
-              textCapitalization: TextCapitalization.words,
-              validator: Validators.name,
+              validator: (v) => Validators.required(v, 'o seu nome', min: 3),
               decoration: const InputDecoration(
                 labelText: 'Nome',
                 hintText: 'Como quer ser chamado(a)',
                 prefixIcon: Icon(Icons.person_outline),
               ),
             ),
-            const SizedBox(height: 16),
             TextFormField(
-              controller: _emailController,
+              controller: _email,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               validator: Validators.email,
@@ -99,50 +65,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 prefixIcon: Icon(Icons.alternate_email),
               ),
             ),
-            const SizedBox(height: 16),
             PasswordField(
-              controller: _passwordController,
+              controller: _senha,
               label: 'Senha',
-              hint: 'Pelo menos 6 caracteres',
               validator: Validators.password,
-              textInputAction: TextInputAction.next,
             ),
-            const SizedBox(height: 16),
             PasswordField(
-              controller: _confirmController,
+              controller: _confirmar,
               label: 'Confirmar senha',
-              hint: 'Digite a senha de novo',
-              validator: (v) =>
-                  Validators.confirmPassword(v, _passwordController.text),
-              onSubmitted: (_) => _submit(),
+              validator: (v) => Validators.confirmPassword(v, _senha.text),
+              onSubmitted: (_) => _criarConta(),
             ),
-            const SizedBox(height: 24),
             FilledButton(
-              onPressed: _loading ? null : _submit,
-              child: _loading
-                  ? const SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Criar conta'),
+              onPressed: _criarConta,
+              child: const Text('Criar conta'),
             ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text('Já tem conta?'),
-                TextButton(
-                  onPressed: _loading
-                      ? null
-                      : () =>
-                            Navigator.of(context)
-                                .pushReplacementNamed(AppRoutes.login),
-                  child: const Text('Entrar'),
-                ),
-              ],
+            TextButton(
+              onPressed: () =>
+                  Navigator.pushReplacementNamed(context, Routes.login),
+              child: const Text('Já tem conta? Entrar'),
             ),
           ],
         ),

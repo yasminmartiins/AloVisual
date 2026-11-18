@@ -3,51 +3,42 @@ import 'dart:typed_data';
 import 'accessibility_feature.dart';
 import 'place_category.dart';
 
-/// Estabelecimento cadastrado (hospital, banco, museu, repartição...).
+/// Local cadastrado (tabela `places`).
 ///
-/// Cada local pertence ao usuário que o cadastrou ([userId]); só esse
-/// usuário pode editar ou excluir o registro.
+/// Cada local pertence a quem o cadastrou ([userId]); só essa pessoa
+/// pode editar ou excluir. Para acrescentar um campo novo, siga o mesmo
+/// caminho dos campos abaixo: atributo, construtor, toMap, fromMap e a
+/// coluna no banco (database_service.dart).
 class Place {
-  final int? id;
+  final int? id; // null enquanto o local ainda não foi salvo
   final int userId;
   final String name;
   final PlaceCategory category;
+  final String address; // rua, número e bairro
+  final String city; // ex.: "São Paulo - SP"
 
-  /// Rua, número e bairro.
-  final String address;
-
-  /// Cidade e estado, ex.: "São Paulo - SP".
-  final String city;
-
-  // Contatos e horário (todos opcionais)
+  // Opcionais (podem ficar vazios)
   final String? website;
   final String? whatsapp;
   final String? phone;
   final String? email;
   final String? openingHours;
+  final String? imageAsset; // foto que vem com o app (assets/images/places)
+  final Uint8List? photo; // foto enviada pelo usuário
+  final String? photoCredit; // autor e licença da foto
 
-  /// Foto que já vem com o app (caminho em assets/images/places/).
-  final String? imageAsset;
-
-  /// Foto enviada pelo usuário (bytes da imagem, coluna BLOB).
-  final Uint8List? photo;
-
-  /// Autor e licença da foto, quando for de terceiros.
-  final String? photoCredit;
-
+  // Recursos de acessibilidade
   final bool hasLibras;
   final bool hasTextService;
   final bool hasVisualPanel;
 
-  /// Texto em português explicando como funciona o atendimento.
-  /// É este texto que o avatar do "Ver em Libras" traduz.
+  /// Como funciona o atendimento. É o texto do botão "Ver em Libras".
   final String description;
 
   final DateTime createdAt;
-  final DateTime updatedAt;
 
-  /// Nome de quem cadastrou. Não é coluna da tabela `places`: vem de um
-  /// JOIN com a tabela `users` na hora da consulta.
+  /// Nome de quem cadastrou. Não é coluna de `places`: vem do JOIN com
+  /// a tabela `users` (ver DatabaseService.getPlaces).
   final String? ownerName;
 
   const Place({
@@ -70,53 +61,22 @@ class Place {
     required this.hasVisualPanel,
     required this.description,
     required this.createdAt,
-    required this.updatedAt,
     this.ownerName,
   });
 
-  /// Lista dos recursos que o local oferece, na ordem do enum.
-  List<AccessibilityFeature> get features => [
-    for (final feature in AccessibilityFeature.values)
-      if (has(feature)) feature,
-  ];
-
+  /// true se o local tem esse recurso.
   bool has(AccessibilityFeature feature) => switch (feature) {
     AccessibilityFeature.libras => hasLibras,
     AccessibilityFeature.texto => hasTextService,
     AccessibilityFeature.painel => hasVisualPanel,
   };
 
-  bool get hasImage => photo != null || imageAsset != null;
+  /// Só os recursos que o local tem.
+  List<AccessibilityFeature> get features =>
+      AccessibilityFeature.values.where(has).toList();
 
-  bool isOwnedBy(int? userId) => userId != null && this.userId == userId;
-
-  Place copyWith({int? userId, String? name, bool? hasTextService}) => Place(
-    id: id,
-    userId: userId ?? this.userId,
-    name: name ?? this.name,
-    category: category,
-    address: address,
-    city: city,
-    website: website,
-    whatsapp: whatsapp,
-    phone: phone,
-    email: email,
-    openingHours: openingHours,
-    imageAsset: imageAsset,
-    photo: photo,
-    photoCredit: photoCredit,
-    hasLibras: hasLibras,
-    hasTextService: hasTextService ?? this.hasTextService,
-    hasVisualPanel: hasVisualPanel,
-    description: description,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    ownerName: ownerName,
-  );
-
-  /// SQLite não tem tipo booleano: gravamos 1 (sim) ou 0 (não).
+  /// Objeto -> linha do banco. SQLite não tem booleano: usamos 1 ou 0.
   Map<String, Object?> toMap() => {
-    'id': id,
     'user_id': userId,
     'name': name,
     'category': category.name,
@@ -130,19 +90,19 @@ class Place {
     'image_asset': imageAsset,
     'photo': photo,
     'photo_credit': photoCredit,
-    AccessibilityFeature.libras.column: hasLibras ? 1 : 0,
-    AccessibilityFeature.texto.column: hasTextService ? 1 : 0,
-    AccessibilityFeature.painel.column: hasVisualPanel ? 1 : 0,
+    'has_libras': hasLibras ? 1 : 0,
+    'has_text_service': hasTextService ? 1 : 0,
+    'has_visual_panel': hasVisualPanel ? 1 : 0,
     'description': description,
     'created_at': createdAt.toIso8601String(),
-    'updated_at': updatedAt.toIso8601String(),
   };
 
+  /// Linha do banco -> objeto.
   factory Place.fromMap(Map<String, Object?> map) => Place(
-    id: map['id'] as int?,
+    id: map['id'] as int,
     userId: map['user_id'] as int,
     name: map['name'] as String,
-    category: PlaceCategory.fromName(map['category'] as String?),
+    category: PlaceCategory.fromName(map['category'] as String),
     address: map['address'] as String,
     city: map['city'] as String,
     website: map['website'] as String?,
@@ -151,21 +111,16 @@ class Place {
     email: map['email'] as String?,
     openingHours: map['opening_hours'] as String?,
     imageAsset: map['image_asset'] as String?,
-    photo: _bytes(map['photo']),
+    // O banco devolve a foto como lista de bytes.
+    photo: map['photo'] == null
+        ? null
+        : Uint8List.fromList(map['photo'] as List<int>),
     photoCredit: map['photo_credit'] as String?,
-    hasLibras: map[AccessibilityFeature.libras.column] == 1,
-    hasTextService: map[AccessibilityFeature.texto.column] == 1,
-    hasVisualPanel: map[AccessibilityFeature.painel.column] == 1,
+    hasLibras: map['has_libras'] == 1,
+    hasTextService: map['has_text_service'] == 1,
+    hasVisualPanel: map['has_visual_panel'] == 1,
     description: map['description'] as String,
     createdAt: DateTime.parse(map['created_at'] as String),
-    updatedAt: DateTime.parse(map['updated_at'] as String),
     ownerName: map['owner_name'] as String?,
   );
-
-  /// O SQLite pode devolver a foto como `Uint8List` ou `List<int>`.
-  static Uint8List? _bytes(Object? value) => switch (value) {
-    Uint8List bytes => bytes,
-    List<int> list => Uint8List.fromList(list),
-    _ => null,
-  };
 }
