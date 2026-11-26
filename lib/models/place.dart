@@ -17,6 +17,10 @@ class Place {
   final String address; // rua, número e bairro
   final String city; // ex.: "São Paulo - SP"
 
+  /// Capacidade máxima de pessoas. Obrigatória no formulário; fica null
+  /// só nos locais reais que já vêm no banco (não temos esse dado deles).
+  final int? capacity;
+
   // Opcionais (podem ficar vazios)
   final String? website;
   final String? whatsapp;
@@ -48,6 +52,7 @@ class Place {
     required this.category,
     required this.address,
     required this.city,
+    this.capacity,
     this.website,
     this.whatsapp,
     this.phone,
@@ -82,6 +87,7 @@ class Place {
     'category': category.name,
     'address': address,
     'city': city,
+    'capacity': capacity,
     'website': website,
     'whatsapp': whatsapp,
     'phone': phone,
@@ -105,6 +111,7 @@ class Place {
     category: PlaceCategory.fromName(map['category'] as String),
     address: map['address'] as String,
     city: map['city'] as String,
+    capacity: map['capacity'] as int?,
     website: map['website'] as String?,
     whatsapp: map['whatsapp'] as String?,
     phone: map['phone'] as String?,

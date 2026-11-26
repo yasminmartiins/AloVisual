@@ -110,7 +110,6 @@ lib/
 │   ├── database_service.dart    # tabelas e CRUD (SQLite)
 │   ├── glosa_service.dart       # palavras-chave (português -> Glosa)
 │   └── libras_avatar_*.dart     # avatar VLibras (web) / sem avatar (Android)
-├── screens/               # login, cadastro, início, detalhes, formulário, perfil
 ├── widgets/               # peças reaproveitadas (logo, card, campos, Ver em Libras)
 ├── theme/app_theme.dart   # cores, fonte e celular x notebook
 └── utils/                 # validações e links (WhatsApp, mapa)
@@ -122,3 +121,4 @@ docs/GUIA_DE_ESTUDO.md     # onde mexer para cada tipo de alteração
 ## Autora
 
 Yasmin Arcanjo Martins
+

@@ -68,6 +68,7 @@ class DatabaseService {
         phone            TEXT,
         email            TEXT,
         opening_hours    TEXT,
+        capacity         INTEGER,
         image_asset      TEXT,
         photo            BLOB,
         photo_credit     TEXT,

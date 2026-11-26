@@ -30,6 +30,9 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
   late final _nome = TextEditingController(text: widget.place?.name);
   late final _endereco = TextEditingController(text: widget.place?.address);
   late final _cidade = TextEditingController(text: widget.place?.city);
+  late final _capacidade = TextEditingController(
+    text: widget.place?.capacity?.toString(),
+  );
   late final _site = TextEditingController(text: widget.place?.website);
   late final _whatsapp = TextEditingController(text: widget.place?.whatsapp);
   late final _telefone = TextEditingController(text: widget.place?.phone);
@@ -70,6 +73,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
       category: _categoria ?? PlaceCategory.outro,
       address: _endereco.text.trim(),
       city: _cidade.text.trim(),
+      capacity: int.tryParse(_capacidade.text.trim()),
       website: _opcional(_site),
       whatsapp: _opcional(_whatsapp),
       phone: _opcional(_telefone),
@@ -171,6 +175,14 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                           'Ex.: São Paulo - SP',
                           validator: (v) =>
                               Validators.required(v, 'a cidade', min: 3),
+                        ),
+                        _campo(
+                          _capacidade,
+                          'Capacidade máxima de pessoas',
+                          'Ex.: 150',
+                          teclado: TextInputType.number,
+                          validator: (v) =>
+                              Validators.positiveNumber(v, 'a capacidade'),
                         ),
                       ],
                     ),
@@ -292,11 +304,13 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
     String dica, {
     String? Function(String?)? validator,
     int linhas = 1,
+    TextInputType? teclado, // ex.: TextInputType.number abre o teclado numérico
   }) {
     return TextFormField(
       controller: controller,
       validator: validator,
       maxLines: linhas,
+      keyboardType: teclado,
       decoration: InputDecoration(
         labelText: label,
         hintText: dica,

@@ -271,6 +271,12 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
         'Endereço',
         '${place.address}\n${place.city}',
       ),
+      if (place.capacity != null)
+        _info(
+          Icons.groups_outlined,
+          'Capacidade máxima',
+          '${place.capacity} pessoas',
+        ),
       if (place.openingHours != null)
         _info(Icons.schedule, 'Horário', place.openingHours!),
       if (place.whatsapp != null)

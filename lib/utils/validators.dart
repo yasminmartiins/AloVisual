@@ -30,6 +30,14 @@ class Validators {
   static String? confirmPassword(String? v, String password) =>
       v == password ? null : 'As senhas não são iguais.';
 
+  /// Número inteiro maior que zero (ex.: capacidade de pessoas).
+  static String? positiveNumber(String? v, String campo) {
+    if (_empty(v)) return 'Preencha $campo.';
+    final numero = int.tryParse(v!.trim());
+    final valido = numero != null && numero > 0;
+    return valido ? null : 'Digite um número maior que zero.';
+  }
+
   // ---- Campos opcionais: vazio pode; preenchido precisa estar certo ----
 
   static String? optionalEmail(String? v) => _empty(v) ? null : email(v);
